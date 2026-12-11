@@ -1,15 +1,17 @@
-test_that("a synonym is not renamed if its standard column is present", {
+test_that("a field named as its standard column supplies it before a synonym", {
   finterface <- data.table::data.table(
     chr = "1", pos = c(100L, 200L), ref = c("A", "C"),
-    alt = c("G", "T"), EA = c("A", "T"), pval = c(0.1, 0.2)
+    alt = c("G", "T"), EA = c("A", "T"), OR = c(1.5, 2.5),
+    odds_ratio = c(1.1, 1.2), pval = c(0.1, 0.2)
   ) |>
     local_file_interface(dt = _)
 
   expect_equal(
     names(head(finterface)),
-    c("chr", "pos", "ref", "alt", "EA", "pval")
+    c("chr", "pos", "ref", "alt", "EA", "OR", "odds_ratio", "pval")
   )
   expect_equal(finterface[pval < 0.15]$alt, "G")
+  expect_equal(finterface[pval < 0.15]$odds_ratio, 1.1)
 })
 
 test_that("only a standard column drops its chromosome prefix", {

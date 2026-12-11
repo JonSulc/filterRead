@@ -109,13 +109,15 @@ resolve_column_suppliers <- function(
   decoded_columns,
   standard_names_dt
 ) {
-  # Decoded names compete as standard names do: each maps to itself, so a field
-  # named `build` supplies `build`, and an encoded column does not decode it.
+  # Each standard name and decoded name maps to itself, so a field with the
+  # column's name supplies it whether or not the mapping lists that name: a
+  # field named `odds_ratio` supplies `odds_ratio` beside `OR`, and a field
+  # named `build` supplies `build`, which an encoded column then does not
+  # decode.
+  standard_names <- standard_names_dt[!is.na(standard_name)]
   name_mapping <- list(
-    standard_names_dt[
-      !is.na(standard_name),
-      .(name = standard_name, input_name)
-    ],
+    standard_names[, .(name = standard_name, input_name = standard_name)],
+    standard_names[, .(name = standard_name, input_name)],
     decoded_columns[, .(name, input_name = name)]
   ) |>
     data.table::rbindlist() |>
