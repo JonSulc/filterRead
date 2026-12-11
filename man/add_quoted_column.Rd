@@ -4,17 +4,17 @@
 \alias{add_quoted_column}
 \title{Add quoted column indicator}
 \usage{
-add_quoted_column(column_info, finterface, nrecords_to_check = 500)
+add_quoted_column(fields, finterface, nrecords_to_check = 500)
 }
 \arguments{
-\item{column_info}{data.table with column metadata (modified in place)}
+\item{fields}{The fields (modified in place)}
 
 \item{finterface}{File interface for reading data}
 
 \item{nrecords_to_check}{Number of records sampled}
 }
 \value{
-Invisible column_info (modified by reference)
+Invisible fields (modified by reference)
 }
 \description{
 Add quoted column indicator

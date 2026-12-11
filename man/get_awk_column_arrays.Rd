@@ -24,8 +24,9 @@ encoded values like "A;B") or a dropped prefix. Returns awk code to be
 executed before and after condition evaluation.
 }
 \details{
-Encoded columns are split into arrays before condition checks (if needed
-for filtering), then recombined after. Prefixes are dropped after filtering.
+Encoded columns are split into arrays, and a derived allele derived,
+before condition checks (if needed for filtering), then recombined after.
+Prefixes are dropped after filtering.
 Allele columns (ref/alt/allele1/allele2) are upper-cased before the if so
 filter conditions and the printed output both see canonical values.
 }

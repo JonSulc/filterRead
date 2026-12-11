@@ -1,18 +1,3 @@
-test_that("is_non_allele_encoded_column identifies non-allele columns", {
-  expect_true(is_non_allele_encoded_column(c("chr", "pos")))
-  expect_true(is_non_allele_encoded_column(c("build", "chr", "pos")))
-  expect_false(is_non_allele_encoded_column(NULL))
-  expect_false(is_non_allele_encoded_column(c("ref", "alt")))
-})
-
-test_that("encoded_array_refs builds awk references to split-array elements", {
-  expect_equal(
-    encoded_array_refs(1L, 1:2),
-    c("encoded1[1]", "encoded1[2]")
-  )
-  expect_equal(encoded_array_refs(2L, 3L), "encoded2[3]")
-})
-
 real_and_encoded_dt <- function() {
   data.table::data.table(
     chr = c("chr1", "chr2"), pos = c(100L, 300L),
@@ -71,7 +56,7 @@ test_that("a partially-redundant parent keeps only the surviving child", {
     c("chr", "chr_colon_pos", "pos", "ref", "alt", "pval")
   )
   expect_false(any(duplicated(column_names(fi))))
-  pos_row <- fi$column_info[standard_name == "pos"]
+  pos_row <- fi$column_info[name == "pos"]
   expect_equal(nrow(pos_row), 1L)
   expect_equal(pos_row$awk_reference, "encoded1[2]")
   parent <- fi$column_info[input_name == "chr_colon_pos"]
@@ -90,11 +75,9 @@ test_that("a build-encoded parent beside real chr/pos keeps only build", {
   fi <- local_file_interface(dt = dt, build = "b38")
   expect_true("build" %in% column_names(fi))
   expect_false(any(duplicated(column_names(fi))))
-  expect_equal(fi$column_info[standard_name == "chr", awk_reference], "$1")
-  expect_equal(fi$column_info[standard_name == "pos", awk_reference], "$2")
-  expect_equal(
-    fi$column_info[standard_name == "build", awk_reference], "encoded1[1]"
-  )
+  expect_equal(fi$column_info[name == "chr", awk_reference], "$1")
+  expect_equal(fi$column_info[name == "pos", awk_reference], "$2")
+  expect_equal(fi$column_info[name == "build", awk_reference], "encoded1[1]")
 })
 
 test_that("a parent splits once for a condition naming two of its columns", {

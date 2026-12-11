@@ -2,18 +2,20 @@
 % Please edit documentation in R/column_metadata.R
 \name{add_encoding_columns}
 \alias{add_encoding_columns}
-\title{Set up encoding columns for split/recode operations}
+\title{Add the awk code that populates the decoded and derived columns}
 \usage{
 add_encoding_columns(column_info)
 }
 \arguments{
-\item{column_info}{data.table with column metadata (modified in place)}
+\item{column_info}{The column table (modified in place).}
 }
 \value{
 Invisible column_info (modified by reference)
 }
 \description{
-For columns containing multiple delimited values, generates awk code
-to split the column into an array and reassemble for output.
+Writes, for each encoded column, the `split()` into its array and the
+recode that prints its decoded columns after it, and for a derived allele,
+its derivation and the recode that prints it after the allele it is derived
+against.
 }
 \keyword{internal}

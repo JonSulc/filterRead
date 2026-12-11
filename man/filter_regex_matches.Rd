@@ -4,15 +4,15 @@
 \alias{filter_regex_matches}
 \title{Filter columns by regex pattern matching}
 \usage{
-filter_regex_matches(column_info, data_to_check)
+filter_regex_matches(fields, data_to_check)
 }
 \arguments{
-\item{column_info}{data.table with column metadata}
+\item{fields}{The fields, from `read_fields()`.}
 
 \item{data_to_check}{Sample data for pattern testing}
 }
 \value{
-Updated column_info with correct pattern matches
+`fields`, one row per field, with the pattern its values match
 }
 \description{
 For columns with multiple possible patterns (e.g., encoded columns),

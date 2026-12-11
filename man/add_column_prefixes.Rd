@@ -24,11 +24,12 @@ Invisible column_info (modified by reference)
 \description{
 Attaches the prefixes a column's standard name declares its values may
 carry, and records the one the sampled values carry as `dropped_prefix`. A
-read drops what `dropped_prefix` names.
+read drops what `dropped_prefix` names. A column that is no standard column
+takes no prefixes.
 }
 \details{
-A column whose values occupy neither a field nor an array element still
-takes the declaration, but nothing is sampled for it, so it records no
-dropped prefix.
+A derived column and a coordinate drawn from an rsid index still take the
+declaration, but nothing is sampled for them, so they record no dropped
+prefix.
 }
 \keyword{internal}

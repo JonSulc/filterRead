@@ -7,12 +7,12 @@
 drop_encoding(column_rows)
 }
 \arguments{
-\item{column_rows}{The `column_info` rows for one input name, one per
+\item{column_rows}{The rows of the fields table for one field, one per
 candidate encoding pattern.}
 }
 \value{
-A single `column_info` row with the encoding fields
-  (`pattern`, `regex`, `decoded_names`, `delimiter`) cleared.
+A single row with the encoding facts (`pattern`, `regex`,
+  `decoded_names`, `delimiter`) cleared.
 }
 \description{
 Drop a column's encoding

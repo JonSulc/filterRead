@@ -564,9 +564,9 @@ test_that("head() of an rsid file with an encoded column decodes it", {
 
   expect_equal(
     names(head(finterface, 1)),
-    c("rsid", "SNPAlleles", "ref", "alt", "effect", "pval")
+    c("rsid", "SNPAlleles", "allele1", "allele2", "effect", "pval")
   )
-  expect_equal(head(finterface, 1)$ref, "T")
+  expect_equal(head(finterface, 1)$allele1, "T")
 })
 
 test_that("A condition with no positions scans instead of indexing", {
@@ -625,7 +625,7 @@ test_that("a chromosome drawn from the index reads back the package's", {
   finterface <- local_rsid_summary_stats_interface(build = "b38", chr = 1)
 
   expect_true(
-    finterface$column_info[from_rsid_index & standard_name == "chr",
+    finterface$column_info[column_origin == "rsid_index" & name == "chr",
       is.na(dropped_prefix)
     ]
   )

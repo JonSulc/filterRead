@@ -250,11 +250,10 @@ test_that("gwas_vcf_parsing = TRUE records the encoded column", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!is.na(array)]
 
   expect_equal(nrow(encoded_columns), 1)
   expect_equal(encoded_columns$input_name, "ukbb-neale")
-  expect_equal(encoded_columns$regex, "^([^:]*):([^:]*):([^:]*)$")
   expect_equal(
     encoded_columns$decoded_names[[1]],
     c("effect", "effect_se", "log10p")
@@ -275,7 +274,7 @@ test_that("gwas_vcf_parsing = FALSE leaves the sample column packed", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!is.na(array)]
 
   expect_equal(nrow(encoded_columns), 0)
 })
@@ -429,7 +428,7 @@ test_that("a GWAS-VCF with meta lines and a #CHROM header is detected", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!is.na(array)]
 
   expect_equal(nrow(encoded_columns), 1)
   expect_equal(encoded_columns$input_name, "UKB-b-19953")
@@ -481,7 +480,7 @@ test_that("a FORMAT of only shared keys opens as a plain VCF", {
       withr::with_output_sink(new = "/dev/null")
   )
 
-  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!is.na(array)]
 
   expect_equal(nrow(encoded_columns), 0)
   expect_equal(finterface[]$`trait-1`, "0.3:1000")

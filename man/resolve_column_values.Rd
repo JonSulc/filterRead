@@ -4,32 +4,21 @@
 \alias{resolve_column_values}
 \title{Resolve a column's values from the sampled records}
 \usage{
-resolve_column_values(
-  input_name,
-  encoded_column,
-  delimiter,
-  decoded_position,
-  data_to_check
-)
+resolve_column_values(column_name, column_info, data_to_check)
 }
 \arguments{
-\item{input_name}{The column's name in the file, or NA for a decoded column}
+\item{column_name}{The name of a field or a decoded column.}
 
-\item{encoded_column}{The parent column's input name}
+\item{column_info}{The column table.}
 
-\item{delimiter}{The parent column's delimiter}
-
-\item{decoded_position}{The column's position among the decoded names}
-
-\item{data_to_check}{Sample data, keyed on input name}
+\item{data_to_check}{Sample data, keyed on input name.}
 }
 \value{
 Character vector of the column's sampled values
 }
 \description{
-A column with an input name has a field of its own. A column without one is
-decoded from its parent: the parent's values split on the parent's
-delimiter, taken at the column's position among the decoded names. The
-delimiter is a pattern, as awk's `split()` reads it.
+A field's values are its own. A decoded column's are its encoded column's
+values split on that column's delimiter, taken at the decoded column's
+position. The delimiter is a pattern, as awk's `split()` reads it.
 }
 \keyword{internal}

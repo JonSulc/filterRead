@@ -1,10 +1,9 @@
-test_that("toupper emitted for native allele columns", {
+test_that("build_allele_uppercase_code upper-cases fields before the if", {
   column_info <- data.table::data.table(
-    name            = c("chr", "pos", "ref", "alt", "effect", "pval"),
-    standard_name   = c("chr", "pos", "ref", "alt", "effect", "pval"),
-    awk_reference      = paste0("$", 1:6),
-    encoded_column = NA_character_,
-    decoded_names   = list(NULL, NULL, NULL, NULL, NULL, NULL)
+    name           = c("chr", "pos", "ref", "alt", "effect", "pval"),
+    column_origin  = "field",
+    awk_reference  = paste0("$", 1:6),
+    encoded_column = NA_character_
   )
   expect_equal(
     build_allele_uppercase_code(column_info),
@@ -17,11 +16,10 @@ test_that("toupper emitted for native allele columns", {
 
 test_that("build_allele_uppercase_code emits toupper for allele1 / allele2", {
   column_info <- data.table::data.table(
-    name            = c("chr", "pos", "allele1", "allele2", "alt", "pval"),
-    standard_name   = c("chr", "pos", "allele1", "allele2", "alt", "pval"),
-    awk_reference      = paste0("$", 1:6),
-    encoded_column = NA_character_,
-    decoded_names   = list(NULL, NULL, NULL, NULL, NULL, NULL)
+    name           = c("chr", "pos", "allele1", "allele2", "alt", "pval"),
+    column_origin  = "field",
+    awk_reference  = paste0("$", 1:6),
+    encoded_column = NA_character_
   )
   expect_equal(
     build_allele_uppercase_code(column_info)$before_if,
@@ -29,13 +27,12 @@ test_that("build_allele_uppercase_code emits toupper for allele1 / allele2", {
   )
 })
 
-test_that("toupper helper is empty when no allele columns are present", {
+test_that("build_allele_uppercase_code emits nothing without allele columns", {
   column_info <- data.table::data.table(
-    name            = c("chr", "pos", "effect", "pval"),
-    standard_name   = c("chr", "pos", "effect", "pval"),
-    awk_reference      = paste0("$", 1:4),
-    encoded_column = NA_character_,
-    decoded_names   = list(NULL, NULL, NULL, NULL)
+    name           = c("chr", "pos", "effect", "pval"),
+    column_origin  = "field",
+    awk_reference  = paste0("$", 1:4),
+    encoded_column = NA_character_
   )
   expect_equal(
     build_allele_uppercase_code(column_info),
@@ -43,14 +40,13 @@ test_that("toupper helper is empty when no allele columns are present", {
   )
 })
 
-test_that("encoded virtual alleles route by required_for_if", {
-  # Simulates a SNPAlleles-style encoded column producing ref + alt virtuals.
+test_that("a decoded allele is upper-cased in the block holding its split", {
+  # A SNPAlleles-style encoded column decoding ref and alt.
   column_info <- data.table::data.table(
-    name            = c("SNPAlleles", "ref", "alt"),
-    standard_name   = c(NA, "ref", "alt"),
-    awk_reference      = c("$1", "encoded1[1]", "encoded1[2]"),
-    encoded_column = c(NA, "SNPAlleles", "SNPAlleles"),
-    decoded_names   = list(c("ref", "alt"), NULL, NULL)
+    name           = c("SNPAlleles", "ref", "alt"),
+    column_origin  = c("field", "decoded", "decoded"),
+    awk_reference  = c("$1", "encoded1[1]", "encoded1[2]"),
+    encoded_column = c(NA, "SNPAlleles", "SNPAlleles")
   )
   # Encoded column not used in any condition: toupper goes in after_if.
   expect_equal(

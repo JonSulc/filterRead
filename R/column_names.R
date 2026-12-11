@@ -198,7 +198,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern       = "%s/%s",
       regex         = "^([ACGTNacgtn]+)/([ACGTNacgtn]+)$",
-      decoded_names = list(c("ref", "alt")),
+      decoded_names = list(c("allele1", "allele2")),
       delimiter     = "/"
     )
   )

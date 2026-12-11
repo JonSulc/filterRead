@@ -1,4 +1,4 @@
-test_that("SNPAlleles encodes (ref, alt) virtual columns end-to-end", {
+test_that("SNPAlleles decodes as allele1 and allele2", {
   dt <- data.table::data.table(
     chr        = paste0("chr", 1:4),
     pos        = c(100L, 200L, 300L, 400L),
@@ -12,13 +12,16 @@ test_that("SNPAlleles encodes (ref, alt) virtual columns end-to-end", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  expect_true(all(c("ref", "alt") %in% column_names(finterface)))
+  expect_equal(
+    column_names(finterface),
+    c("chr", "pos", "SNPAlleles", "allele1", "allele2", "effect", "pval")
+  )
   result <- finterface[]
-  expect_equal(result$ref, c("A", "C", "G", "T"))
-  expect_equal(result$alt, c("G", "T", "A", "C"))
+  expect_equal(result$allele1, c("A", "C", "G", "T"))
+  expect_equal(result$allele2, c("G", "T", "A", "C"))
 })
 
-test_that("filter on encoded ref/alt picks the right records", {
+test_that("a condition on a decoded allele picks the records holding it", {
   dt <- data.table::data.table(
     chr        = paste0("chr", 1:4),
     pos        = c(100L, 200L, 300L, 400L),
@@ -32,8 +35,8 @@ test_that("filter on encoded ref/alt picks the right records", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  expect_equal(finterface[ref == "A"]$pos, 100L)
-  expect_equal(finterface[alt == "A"]$pos, 300L)
+  expect_equal(finterface[allele1 == "A"]$pos, 100L)
+  expect_equal(finterface[allele2 == "A"]$pos, 300L)
 })
 
 test_that("lower-case SNPAlleles inputs are upper-cased on output", {
@@ -51,8 +54,8 @@ test_that("lower-case SNPAlleles inputs are upper-cased on output", {
     withr::with_output_sink(new = "/dev/null")
 
   result <- finterface[]
-  expect_equal(result$ref, c("A", "C", "G", "T"))
-  expect_equal(result$alt, c("G", "T", "A", "C"))
+  expect_equal(result$allele1, c("A", "C", "G", "T"))
+  expect_equal(result$allele2, c("G", "T", "A", "C"))
 })
 
 test_that("SNPAlleles + SNPEffectAllele yields a single effect-driven ref/alt", {
@@ -87,27 +90,7 @@ test_that("SNPAlleles + SNPEffectAllele yields a single effect-driven ref/alt", 
   expect_equal(finterface[alt == "C"]$pos, 23456L)
 })
 
-test_that("allele matching does not trigger when SNPAlleles provides ref", {
-  column_info <- data.table::data.table(
-    standard_name = c(
-      "chr", "pos", "SNPAlleles", "allele1", "allele2", "alt"
-    ),
-    decoded_names = list(
-      NULL, NULL, c("ref", "alt"), NULL, NULL, NULL
-    )
-  )
-  expect_false(needs_a1_a2_to_ref_matching(column_info))
-})
-
-test_that("allele matching still triggers without an encoded ref source", {
-  column_info <- data.table::data.table(
-    standard_name = c("chr", "pos", "allele1", "allele2", "alt"),
-    decoded_names = list(NULL, NULL, NULL, NULL, NULL)
-  )
-  expect_true(needs_a1_a2_to_ref_matching(column_info))
-})
-
-test_that("filtering works when ref is deduced from allele1/allele2", {
+test_that("the ref derived from allele1 and allele2 reads back and filters", {
   dt <- data.table::data.table(
     chr = "chr1", pos = c(100L, 200L),
     allele1 = c("A", "C"), allele2 = c("G", "T"),
@@ -124,4 +107,27 @@ test_that("filtering works when ref is deduced from allele1/allele2", {
   expect_equal(result$ref, c("A", "C"))
   expect_equal(finterface[ref == "A"]$pos, 100L)
   expect_equal(finterface[alt == "T"]$pos, 200L)
+})
+
+test_that(
+  "a condition reads the derived ref whatever the effect allele is named",
+  {
+    finterface <- data.table::data.table(
+      chr = "chr1", pos = c(100L, 200L),
+      EA = c("G", "T"), allele1 = c("A", "C"), allele2 = c("G", "T")
+    ) |>
+      local_file_interface(dt = _)
+
+    expect_equal(finterface[ref == "A"]$pos, 100L)
+  }
+)
+
+test_that("a condition reads a derived allele whatever its inputs' case", {
+  finterface <- data.table::data.table(
+    chr = "1", pos = c(100L, 200L),
+    allele1 = c("a", "c"), allele2 = c("g", "t"), alt = c("g", "c")
+  ) |>
+    local_file_interface(dt = _)
+
+  expect_equal(finterface[ref == "T"]$pos, 200L)
 })

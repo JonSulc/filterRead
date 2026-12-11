@@ -295,6 +295,11 @@ encode_column <- function(
     summary_stats <- summary_stats[, c(.(build = "b37"), .SD)]
     drop_columns <- c(drop_columns, "build")
   }
+  if (pattern[, "allele1" %in% decoded_names[[1]]]) {
+    # The pair sits beside the effect allele, as in MetaBrain
+    summary_stats <- summary_stats[, c(.(allele1 = ref, allele2 = alt), .SD)]
+    drop_columns <- c(drop_columns, "ref")
+  }
 
   summary_stats[
     ,

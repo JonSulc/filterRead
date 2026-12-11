@@ -1,4 +1,4 @@
-test_that("Base column_info works", {
+test_that("read_fields joins each field to the standard names it maps to", {
   local_summary_stats()
   finterface <- structure(
     list(
@@ -9,7 +9,7 @@ test_that("Base column_info works", {
     class = c("file_interface", "list")
   )
   expect_equal(
-    get_base_column_info(finterface)[
+    read_fields(finterface)[
       ,
       .SD,
       .SDcols = -"input_name"
@@ -22,13 +22,12 @@ test_that("Base column_info works", {
       regex             = NA_character_,
       decoded_names     = list(),
       delimiter         = NA_character_,
-      field_index       = 1:6,
-      awk_reference        = paste0("$", 1:6)
+      field_index       = 1:6
     )
   )
 })
 
-test_that("Regex matching works", {
+test_that("filter_regex_matches keeps the encoding every value matches", {
   local_summary_stats(encode_columns = TRUE)
   finterface <- structure(
     list(
@@ -38,13 +37,13 @@ test_that("Regex matching works", {
     ),
     class = c("file_interface", "list")
   )
-  column_info <- get_base_column_info(finterface)
+  fields <- read_fields(finterface)
   data_to_check <- head(finterface, 500)
 
-  column_info <- filter_regex_matches(column_info, data_to_check)
+  fields <- filter_regex_matches(fields, data_to_check)
 
   expect_true(
-    all(grepl(column_info$regex[1], data_to_check[[1]]))
+    all(grepl(fields$regex[1], data_to_check[[1]]))
   )
 })
 
@@ -165,65 +164,56 @@ test_that("Encoded columns are detected", {
     ),
     class = c("file_interface", "list")
   )
-  column_info <- get_base_column_info(finterface)
+  fields <- read_fields(finterface)
   expect_equal(
-    expand_encoded_columns(column_info),
-    column_info
+    resolve_column_origins(fields)$column_origin,
+    rep("field", 6)
   )
   suppressMessages(withr::deferred_run())
 
-  local_summary_stats(encode_columns = TRUE)
-  finterface <- structure(
-    list(
-      filename = "data.csv",
-      gzipped = FALSE,
-      sep = ","
-    ),
-    class = c("file_interface", "list")
-  )
-  column_info <- get_base_column_info(finterface)
-  data_to_check <- head(finterface, 500)
-  column_info <- filter_regex_matches(column_info, data_to_check)
+  patterns <- summary_stats_standard_names_dt[!sapply(delimiter, is.na)]
 
-  add_quoted_column(column_info, finterface)
+  for (index in seq_len(nrow(patterns))) {
+    pattern <- patterns[index]
+    filename <- sprintf("encoded_%d.csv", index)
+    local_summary_stats(filename, encode_columns = pattern)
+    finterface <- structure(
+      list(
+        filename = filename,
+        gzipped = FALSE,
+        sep = ","
+      ),
+      class = c("file_interface", "list")
+    )
+    fields <- read_fields(finterface)
+    data_to_check <- head(finterface, 500)
+    fields <- filter_regex_matches(fields, data_to_check)
 
-  add_encoding_columns(column_info)
-  expect_false(any(is.na(column_info$input_name)))
-  expect_true(any(is.na(expand_encoded_columns(column_info)$input_name)))
-  expect_true(all(c("chr", "pos") %in% expand_encoded_columns(column_info)$standard_name))
+    add_quoted_column(fields, finterface)
+
+    expect_equal(
+      resolve_column_origins(fields)[
+        column_origin == "decoded",
+        .(name, encoded_column, decoded_position)
+      ],
+      data.table::data.table(
+        name = pattern$decoded_names[[1]],
+        encoded_column = pattern$input_name,
+        decoded_position = seq_along(pattern$decoded_names[[1]])
+      )
+    )
+  }
 })
 
-test_that("match_a1_a2_to_ref generates correct awk code", {
-  # Typical case
-  code <- match_a1_a2_to_ref("$4", "$5", "$6")
+test_that("derive_other_allele derives the allele the known one is not", {
+  code <- derive_other_allele("$4", "$5", "$6", "nea")
   expect_true(grepl("if \\(\\$4 == \\$6\\)", code))
   expect_true(grepl("nea = \\$5", code))
   expect_true(grepl("nea = \\$4", code))
 })
 
-test_that("Parsing allele1, allele2, alt works", {
+test_that("allele1, allele2 and alt derive a ref read after alt", {
   local_summary_stats(alleles_as_a1_a2_alt = TRUE)
-  finterface <- structure(
-    list(
-      filename = "data.csv",
-      gzipped = FALSE,
-      sep = ","
-    ),
-    class = c("file_interface", "list")
-  )
-  column_info <- get_base_column_info(
-    finterface,
-    standard_names_dt = summary_stats_standard_names_dt
-  )
-
-  data_to_check <- head(finterface, 500)
-  column_info <- filter_regex_matches(column_info, data_to_check)
-  add_quoted_column(column_info, finterface)
-  add_encoding_columns(column_info)
-  column_info <- expand_encoded_columns(column_info)
-
-  expect_true(needs_a1_a2_to_ref_matching(column_info))
-
   finterface <- new_file_interface("data.csv") |>
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
@@ -256,44 +246,37 @@ test_that("An encoded column with no records to verify is left packed", {
   }
 })
 
-test_that("Handling of Chr_Pos works", {
-  column_info <- summary_stats_standard_names_dt[
-    "Chr_Pos",
-    on = "input_name"
-  ]
-  data_to_check <- data.table(
-    Chr_Pos = c(
-      "1:12345", "2:23456", "X:34567", "Y:45678", "MT:56789",
-      "1:12345:ID", "2:23456:ID", "X:34567:ID", "Y:45678:ID", "MT:56789:ID"
+test_that("an encoded column decodes with or without an optional suffix", {
+  local_csv_file(
+    dt = data.table::data.table(
+      Chr_Pos = c("1:12345", "X:34567:ID"),
+      pval = c(0.1, 0.2)
     )
   )
-  expect_false(
-    is.na(filter_regex_matches(column_info, data_to_check)$regex)
-  )
+  finterface <- new_file_interface("data.csv") |>
+    suppressMessages()
+  expect_equal(finterface[]$chr, c("1", "X"))
+  expect_equal(finterface[]$pos, c(12345L, 34567L))
 })
 
-test_that("resolve_column_values splits a parent on its delimiter pattern", {
+test_that("resolve_column_values splits an encoded column on its delimiter", {
   data_to_check <- data.table::data.table(
     MarkerName = c("b37-c1:1000-123", "b37-c2:2000-456")
   )
+  column_info <- data.table::data.table(
+    name = c("MarkerName", "chr"),
+    column_origin = c("field", "decoded"),
+    input_name = c("MarkerName", NA),
+    delimiter = c("-c|:|-", NA),
+    encoded_column = c(NA, "MarkerName"),
+    decoded_position = c(NA, 2L)
+  )
   expect_equal(
-    resolve_column_values(
-      input_name = NA_character_,
-      encoded_column = "MarkerName",
-      delimiter = "-c|:|-",
-      decoded_position = 2L,
-      data_to_check = data_to_check
-    ),
+    resolve_column_values("chr", column_info, data_to_check),
     c("1", "2")
   )
   expect_equal(
-    resolve_column_values(
-      input_name = "MarkerName",
-      encoded_column = NA_character_,
-      delimiter = NA_character_,
-      decoded_position = NA_integer_,
-      data_to_check = data_to_check
-    ),
+    resolve_column_values("MarkerName", column_info, data_to_check),
     c("b37-c1:1000-123", "b37-c2:2000-456")
   )
 })
@@ -303,11 +286,11 @@ test_that("a decoded column takes the metadata its standard name declares", {
     dt = make_decoded_chr_stats(), build = "b38"
   )
   expect_equal(
-    finterface$column_info[standard_name == "chr", possible_prefixes],
+    finterface$column_info[name == "chr", possible_prefixes],
     list("chr")
   )
   expect_equal(
-    finterface$column_info[standard_name == "chr", class],
+    finterface$column_info[name == "chr", class],
     "character"
   )
   expect_true(is.na(finterface$column_info[name == "pos", dropped_prefix]))

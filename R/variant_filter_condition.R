@@ -28,11 +28,9 @@ require_variant_columns <- function(finterface) {
       call. = FALSE
     )
   }
-  # Virtual columns synthesized from an encoded parent have no input column of
-  # their own, so their `input_name` is NA while a real column's is set.
   encoded_cols <- finterface$column_info[
-    standard_name %in% required & is.na(input_name),
-    standard_name
+    name %in% required & column_origin %in% c("decoded", "derived"),
+    name
   ]
   if (length(encoded_cols) != 0L) {
     stop(
@@ -101,7 +99,7 @@ variant_key_expr <- function(finterface) {
   finterface$column_info[
     c("chr", "pos", "ref", "alt"),
     paste(awk_reference, collapse = ' "_" '),
-    on = "standard_name"
+    on = "name"
   ]
 }
 
@@ -136,7 +134,7 @@ new_filter_condition_impl.variant_set <- function(
     ))
   }
 
-  pos_expr <- finterface$column_info[standard_name == "pos", awk_reference]
+  pos_expr <- finterface$column_info[name == "pos", awk_reference]
   key_expr <- variant_key_expr(finterface)
 
   # The position pre-filter is an optimization: awk `&&` short-circuits, so the

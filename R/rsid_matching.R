@@ -25,8 +25,8 @@ needs_rsid_matching <- function(
     return(finterface$needs_rsid_matching)
   }
   fcolumn_names <- finterface$column_info[
-    !is.na(input_name),
-    standard_name
+    column_origin == "field",
+    name
   ]
   # Need RSID matching if: has RSID but missing chr AND/OR pos
   "rsid" %in% fcolumn_names &

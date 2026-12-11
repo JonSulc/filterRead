@@ -452,13 +452,16 @@ head.file_interface <- function(
   }
   on.exit(unlink(attr(cmd, "additional_files")), add = TRUE)
 
+  # A duplicated column name is disambiguated as make.unique() does, so each
+  # field has a name of its own.
   if (!has_column_info) {
     return(
       data.table::fread(
         cmd = paste("bash -c", shQuote(cmd)),
         sep = sep,
         ...
-      )
+      ) |>
+        data.table::setnames(make.unique)
     )
   }
   read_columns <- column_names(x, add_rsid_genomic_columns = FALSE)
@@ -658,7 +661,10 @@ print.file_interface <- function(
   cat(sprintf("\"%s\"\n", x$filename))
   cat(sprintf(
     "Standardized columns: %s\n",
-    paste(na.omit(x$column_info$standard_name), collapse = ", ")
+    x$column_info[
+      name %in% summary_stats_standard_names_dt$standard_name,
+      paste(name, collapse = ", ")
+    ]
   ))
   cat(sprintf(
     "Prefixes: %s\n",

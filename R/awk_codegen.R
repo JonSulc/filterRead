@@ -653,8 +653,9 @@ resolve_read_cmd <- function(
 #' encoded values like "A;B") or a dropped prefix. Returns awk code to be
 #' executed before and after condition evaluation.
 #'
-#' Encoded columns are split into arrays before condition checks (if needed
-#' for filtering), then recombined after. Prefixes are dropped after filtering.
+#' Encoded columns are split into arrays, and a derived allele derived,
+#' before condition checks (if needed for filtering), then recombined after.
+#' Prefixes are dropped after filtering.
 #' Allele columns (ref/alt/allele1/allele2) are upper-cased before the if so
 #' filter conditions and the printed output both see canonical values.
 #'
@@ -676,14 +677,14 @@ get_awk_column_arrays <- function(
   }
   column_info <- finterface$column_info
 
-  has_encoded <- !all(sapply(column_info$decoded_names, is.null))
+  is_split <- !is.na(column_info$array)
+  is_derived <- column_info$column_origin == "derived"
+  populates_columns <- is_split | is_derived
+  has_split_or_derivation <- any(populates_columns)
   has_prefix <- !all(is.na(column_info$dropped_prefix))
-  has_alleles <- any(
-    column_info$standard_name %in% ALLELE_STANDARD_NAMES,
-    na.rm = TRUE
-  )
+  has_alleles <- any(column_info$name %in% ALLELE_STANDARD_NAMES)
 
-  if (!has_encoded && !has_prefix && !has_alleles) {
+  if (!has_split_or_derivation && !has_prefix && !has_alleles) {
     return()
   }
 
@@ -696,9 +697,9 @@ get_awk_column_arrays <- function(
     )
   ]
 
-  if (!has_encoded) {
-    # No encoded columns: native allele toupper goes before the if so
-    # conditions see canonical values; the prefix drop stays in after_if.
+  if (!has_split_or_derivation) {
+    # Nothing to split or derive: a field's allele toupper goes before the if
+    # so conditions see canonical values; the prefix drop stays in after_if.
     return(
       list(
         before_if = build_allele_uppercase_code(column_info)$before_if,
@@ -707,48 +708,25 @@ get_awk_column_arrays <- function(
     )
   }
 
-  # Determine which encoded columns are used in conditions
-  # These need to be split BEFORE condition evaluation
+  # The columns a condition reads are populated BEFORE condition evaluation:
+  # a decoded column's encoded column is split, and a derived allele is
+  # derived, together with the splits the columns it is derived from need.
+  used_columns <- get_used_columns(fcondition, finterface)
+  used_columns <- c(
+    used_columns,
+    column_info[name %in% used_columns, unlist(derived_from)]
+  )
   required_for_if <- column_info[
-    get_used_columns(fcondition, finterface),
-    encoded_column |> na.omit() |> c() |> unique(),
-    on = "name"
-  ]
-
-  # Split columns needed for condition evaluation BEFORE the if. Use the
-  # column's split_encoding_column so any post-split normalization (e.g. the
-  # effect-allele ordering for SNPAlleles) is applied before the condition,
-  # not only on output. For plain encoded columns this is the same split()
-  # call awk_split_column would emit.
-  before_if_splits <- column_info[!sapply(decoded_names, is.null)][
-    required_for_if,
-    {
-      if (.N != 0) {
-        split_encoding_column
-      } else {
-        character(0)
-      }
-    },
-    by = awk_reference,
-    on = "name"
-  ]$V1
-
-  # Split remaining encoded columns AFTER condition passes (for output)
-  after_if_splits <- column_info[!sapply(decoded_names, is.null)][
-    !required_for_if,
-    {
-      if (.N != 0) {
-        split_encoding_column
-      } else {
-        character(0)
-      }
-    },
-    by = awk_reference,
-    on = "name"
-  ]$V1
+    name %in% used_columns,
+    data.table::fifelse(column_origin == "derived", name, encoded_column)
+  ] |>
+    na.omit() |>
+    c() |>
+    unique()
+  is_required <- column_info$name %in% required_for_if
 
   recode_code <- column_info[
-    !sapply(decoded_names, is.null),
+    populates_columns,
     {
       if (.N != 0) {
         recode_columns
@@ -762,11 +740,18 @@ get_awk_column_arrays <- function(
     required_for_if = required_for_if
   )
 
+  # A derivation compares alleles, so it follows the splits that populate them
+  # and the upper-casing that makes the comparison case-insensitive.
   list(
-    before_if = c(before_if_splits, allele_uppercase$before_if),
+    before_if = c(
+      column_info$split_encoding_column[is_split & is_required],
+      allele_uppercase$before_if,
+      column_info$split_encoding_column[is_derived & is_required]
+    ),
     after_if = c(
-      after_if_splits,
+      column_info$split_encoding_column[is_split & !is_required],
       allele_uppercase$after_if,
+      column_info$split_encoding_column[is_derived & !is_required],
       # The recode reads the array element into its output field, so a
       # prefix dropped after it stays in the output.
       prefix_code,
@@ -809,49 +794,43 @@ drop_prefix_code <- function(
 
 #' Build awk uppercase transforms for allele columns
 #'
-#' For each row in `column_info` whose `standard_name` is `ref`, `alt`,
+#' For each row in `column_info` whose `name` is `ref`, `alt`,
 #' `allele1`, or `allele2`, emit `<ref> = toupper(<ref>)` so values leave
-#' awk in canonical upper-case. Native `$N` columns are uppercased before
-#' the if-block (so filter conditions also see canonical values). Encoded
-#' virtual columns (awk_reference `encodedX[i]`) are uppercased in whichever
-#' block already contains their split. The synthesized `nea` ref derived
-#' from `allele1`/`allele2` matching is skipped because its source columns
-#' are uppercased upstream.
+#' awk in canonical upper-case. Fields are uppercased before the if-block (so
+#' filter conditions also see canonical values). Decoded columns are
+#' uppercased in whichever block already contains their split. The derived
+#' `ref` is skipped because the columns it is derived from are uppercased
+#' upstream.
 #'
 #' @param column_info column_info data.table
-#' @param required_for_if Character vector of encoded `input_name`s whose
-#'   split lives in the before_if block. NULL when there are no encoded
-#'   columns at all.
+#' @param required_for_if Character vector of the names of the encoded
+#'   columns whose split lives in the before_if block. NULL when there are no
+#'   encoded columns at all.
 #' @return List with `before_if` and `after_if` character vectors.
 #' @keywords internal
 build_allele_uppercase_code <- function(
   column_info,
   required_for_if = NULL
 ) {
-  is_native <- grepl("^\\$[0-9]+$", column_info$awk_reference)
-  is_encoded_virtual <- grepl(
-    "^encoded[0-9]+\\[[0-9]+\\]$",
-    column_info$awk_reference
-  )
-  is_allele <- column_info$standard_name %in% ALLELE_STANDARD_NAMES
+  is_allele <- column_info$name %in% ALLELE_STANDARD_NAMES
 
-  native <- column_info[
-    is_allele & is_native,
+  field_alleles <- column_info[
+    is_allele & column_origin == "field",
     sprintf("%s = toupper(%s)", awk_reference, awk_reference)
   ]
 
-  encoded_alleles <- column_info[is_allele & is_encoded_virtual]
-  in_before <- encoded_alleles[
+  decoded_alleles <- column_info[is_allele & column_origin == "decoded"]
+  in_before <- decoded_alleles[
     encoded_column %in% required_for_if,
     sprintf("%s = toupper(%s)", awk_reference, awk_reference)
   ]
-  in_after <- encoded_alleles[
+  in_after <- decoded_alleles[
     !encoded_column %in% required_for_if,
     sprintf("%s = toupper(%s)", awk_reference, awk_reference)
   ]
 
   list(
-    before_if = c(native, in_before),
+    before_if = c(field_alleles, in_before),
     after_if = in_after
   )
 }

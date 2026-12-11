@@ -4,88 +4,25 @@
 # - Handling encoded columns (multiple values in one column)
 # - Setting up allele matching for genetic data
 #
-# The column_info is a data.table with columns:
-#   - input_name: original column name from file
-#   - standard_name: standardized name (chr, pos, pval, rsid, etc.)
-#   - awk_reference: awk column reference ($1, $2, etc.)
-#   - quoted: TRUE if values are quoted
-#   - dropped_prefix: the prefix a read drops from the values (e.g., "chr")
-#   - decoded_names: list of names if column contains multiple encoded values
-#   - delimiter: delimiter for encoded columns
-#   - etc.
+# The column_info is a data.table with one row per column a read returns or a
+# condition reads. Each column states its column origin, and the facts it
+# carries are those of its origin:
+#   - field: a field of the file (field_index, quoted); an encoded column, a
+#     field packing several values, also carries delimiter, decoded_names and
+#     array
+#   - decoded: a value an encoded column packs (encoded_column,
+#     decoded_position)
+#   - derived: the allele derived from allele1, allele2 and the other allele
+#     (derived_from)
+#   - rsid_index: a coordinate drawn from an rsid index (rsid_column)
+# Every column also carries name, input_name, awk_reference,
+# possible_prefixes, dropped_prefix and class.
 
 # Allele columns whose values are normalized to upper-case during read.
 # Some upstream summary-statistics files store alleles as lowercase, and
 # downstream allele harmonization compares case-sensitively, so the
 # values are uppered the moment they leave the awk pipeline.
 ALLELE_STANDARD_NAMES <- c("ref", "alt", "allele1", "allele2")
-
-#' Test whether a column is a non-allele encoded column
-#'
-#' Identifies the encoded columns handled by the coordinate/build passthrough
-#' and survivor logic: those with decoded names, none of which are alleles
-#' (`chr:pos`, build-encoded). Allele encodings (`SNPAlleles`, and the `alt`
-#' column repurposed for `allele1`/`allele2` matching) are excluded; they are
-#' handled by the effect-allele machinery. This exclusion is provisional — the
-#' gate is expected to be removed once allele-encoded redundancy is supported.
-#'
-#' The predicate keys only on the decoded names. The only encoded column that
-#' ever carries its own `standard_name` is the repurposed `alt` (an allele
-#' encoding already excluded here), so a `standard_name` test would be
-#' redundant.
-#'
-#' @param decoded_names Character vector of decoded names, or NULL for a
-#'   non-encoded column.
-#' @return TRUE for a non-allele encoded column.
-#' @keywords internal
-is_non_allele_encoded_column <- function(decoded_names) {
-  !is.null(decoded_names) &&
-    !any(decoded_names %in% ALLELE_STANDARD_NAMES)
-}
-
-#' Awk references to an encoded column's decoded values
-#'
-#' A quoted parent is split on its quotes as well as its delimiter, so its
-#' decoded values start at the second element. `quoted` shifts the references
-#' onto them.
-#'
-#' @param encoded_column_index The parent's index among the encoded columns.
-#' @param positions The decoded values' positions among the decoded names.
-#' @param quoted TRUE where the parent's values are quoted in the file.
-#'
-#' @return Character vector of awk array references.
-#' @keywords internal
-encoded_array_refs <- function(
-  encoded_column_index,
-  positions,
-  quoted = FALSE
-) {
-  sprintf(
-    "encoded%i[%i]",
-    encoded_column_index,
-    positions + as.integer(isTRUE(quoted))
-  )
-}
-
-#' Decoded names of an encoded column that a real column already supplies
-#'
-#' Returns the decoded names to drop for a non-allele encoded column (those a
-#' real column provides); empty for any other column_info row.
-#'
-#' @param decoded_names Character vector of decoded names, or NULL.
-#' @param real_standard_names Standard names supplied by real columns.
-#' @return Character vector of redundant decoded names.
-#' @keywords internal
-redundant_decoded_names <- function(
-  decoded_names,
-  real_standard_names
-) {
-  if (is_non_allele_encoded_column(decoded_names)) {
-    intersect(decoded_names, real_standard_names)
-  } else {
-    character(0)
-  }
-}
 
 #' Build complete column info for a file interface
 #'
@@ -103,77 +40,60 @@ get_column_info <- function(
   standard_names_dt = summary_stats_standard_names_dt,
   nrecords_to_check = 500
 ) {
-  # Create base column info from headers
-  column_info <- get_base_column_info(
+  fields <- read_fields(
     finterface,
     standard_names_dt = standard_names_dt
   )
 
-  # Sample data for pattern detection
   data_to_check <- head(finterface, nrecords_to_check)
 
-  column_info <- filter_regex_matches(column_info, data_to_check)
-  add_quoted_column(column_info, finterface, nrecords_to_check)
+  fields <- filter_regex_matches(fields, data_to_check)
+  add_quoted_column(fields, finterface, nrecords_to_check)
+  column_info <- resolve_column_origins(
+    fields,
+    standard_names_dt = standard_names_dt
+  )
+  add_awk_references(column_info)
   add_encoding_columns(column_info)
-  add_effect_allele_to_encoded_pair(column_info)
-  add_allele_matching_to_column_info(column_info)
-  column_info <- expand_encoded_columns(column_info)
-  # Prefix detection keys on the standard name, which a decoded column
-  # carries only once the expansion above has given it a `column_info` row.
   add_column_prefixes(
     column_info,
     data_to_check,
     standard_names_dt = standard_names_dt
   )
   add_column_classes(column_info, standard_names_dt = standard_names_dt)
-
-  # Set final column name (prefer standard_name over input_name)
-  column_info[
-    ,
-    name := data.table::fcoalesce(standard_name, input_name)
-  ][]
 }
 
-#' Create base column info from file headers
-#'
-#' Initializes column_info data.table with input names, indices, and
-#' joins with standard name mappings.
+#' Read the file's fields and the standard names their names map to
 #'
 #' @param finterface File interface object
-#' @param standard_names_dt Data.table mapping input names to standard names
+#' @param standard_names_dt Data.table mapping the names a file may give a
+#'   column to standard names.
 #'
-#' @return data.table with base column metadata
+#' @return One row per field and standard name or encoding its name maps to:
+#'   its `input_name` and `field_index`, and the mapping's facts for it.
 #' @keywords internal
-get_base_column_info <- function(
+read_fields <- function(
   finterface,
   standard_names_dt = summary_stats_standard_names_dt
 ) {
-  # Create initial column info with input names and indices
-  column_info <- data.table::data.table(
+  fields <- data.table::data.table(
     input_name = head(finterface) |> names()
   )[
     ,
-    c(
-      .SD,
-      .(
-        field_index = seq_len(.N),
-        awk_reference = paste0("$", seq_len(.N))
-      )
-    )
-  ]
-  # Join with standard name mappings
+    field_index := seq_len(.N)
+  ][]
   standard_names_dt[
-    column_info,
+    fields,
     on = "input_name"
   ]
 }
 
 #' Drop a column's encoding
 #'
-#' @param column_rows The `column_info` rows for one input name, one per
+#' @param column_rows The rows of the fields table for one field, one per
 #'   candidate encoding pattern.
-#' @return A single `column_info` row with the encoding fields
-#'   (`pattern`, `regex`, `decoded_names`, `delimiter`) cleared.
+#' @return A single row with the encoding facts (`pattern`, `regex`,
+#'   `decoded_names`, `delimiter`) cleared.
 #' @keywords internal
 drop_encoding <- function(column_rows) {
   column_rows[1][
@@ -189,16 +109,16 @@ drop_encoding <- function(column_rows) {
 #' For columns with multiple possible patterns (e.g., encoded columns),
 #' checks which pattern matches the actual data values.
 #'
-#' @param column_info data.table with column metadata
+#' @param fields The fields, from `read_fields()`.
 #' @param data_to_check Sample data for pattern testing
 #'
-#' @return Updated column_info with correct pattern matches
+#' @return `fields`, one row per field, with the pattern its values match
 #' @keywords internal
 filter_regex_matches <- function(
-  column_info,
+  fields,
   data_to_check
 ) {
-  column_info[
+  fields[
     ,
     {
       if (is.na(pattern[[1]])) {
@@ -251,18 +171,18 @@ resolve_single_column_regex <- function(
 
 #' Add quoted column indicator
 #'
-#' @param column_info data.table with column metadata (modified in place)
+#' @param fields The fields (modified in place)
 #' @param finterface File interface for reading data
 #' @param nrecords_to_check Number of records sampled
 #'
-#' @return Invisible column_info (modified by reference)
+#' @return Invisible fields (modified by reference)
 #' @keywords internal
 add_quoted_column <- function(
-  column_info,
+  fields,
   finterface,
   nrecords_to_check = 500
 ) {
-  column_info[
+  fields[
     ,
     quoted := are_values_quoted(finterface, nrecords_to_check)[input_name]
   ][] |>
@@ -297,11 +217,12 @@ are_values_quoted <- function(
 #'
 #' Attaches the prefixes a column's standard name declares its values may
 #' carry, and records the one the sampled values carry as `dropped_prefix`. A
-#' read drops what `dropped_prefix` names.
+#' read drops what `dropped_prefix` names. A column that is no standard column
+#' takes no prefixes.
 #'
-#' A column whose values occupy neither a field nor an array element still
-#' takes the declaration, but nothing is sampled for it, so it records no
-#' dropped prefix.
+#' A derived column and a coordinate drawn from an rsid index still take the
+#' declaration, but nothing is sampled for them, so they record no dropped
+#' prefix.
 #'
 #' @param column_info data.table with column metadata (modified in place)
 #' @param data_to_check Sample data for prefix detection
@@ -320,32 +241,27 @@ add_column_prefixes <- function(
     by = "standard_name"
   )[
     ,
-    .(standard_name, possible_prefixes)
+    .(name = standard_name, possible_prefixes)
   ]
   column_info[
-    declared_prefixes,
-    possible_prefixes := i.possible_prefixes,
-    on = "standard_name"
+    ,
+    possible_prefixes := declared_prefixes[
+      column_info,
+      possible_prefixes,
+      on = "name"
+    ]
   ][
     ,
     dropped_prefix := NA_character_
   ][
-    # The chr and pos an rsid-indexed file draws from its index occupy no
-    # field, so there is nothing to sample them from.
-    lengths(possible_prefixes) != 0L & !is.na(awk_reference),
+    lengths(possible_prefixes) != 0L & column_origin %in% c("field", "decoded"),
     dropped_prefix := resolve_dropped_prefix(
       possible_prefixes[[1]],
-      resolve_column_values(
-        input_name,
-        encoded_column,
-        delimiter,
-        decoded_position,
-        data_to_check
-      ),
-      column = data.table::fcoalesce(standard_name, input_name),
-      allow_inconsistent = isTRUE(standard_name == "chr")
+      resolve_column_values(name, column_info, data_to_check),
+      column = name,
+      allow_inconsistent = name == "chr"
     ),
-    by = awk_reference
+    by = name
   ][] |>
     invisible()
 }
@@ -366,47 +282,45 @@ add_column_classes <- function(
   standard_names_dt = summary_stats_standard_names_dt
 ) {
   declared_classes <- standard_names_dt[
-    ,
-    c("standard_name", "class")
-  ][
-    !is.na(standard_name) & !is.na(class)
+    !is.na(standard_name) & !is.na(class),
+    .(name = standard_name, class)
   ] |>
-    unique(by = "standard_name")
+    unique(by = "name")
   column_info[
     declared_classes,
     class := i.class,
-    on = "standard_name"
+    on = "name"
   ][] |>
     invisible()
 }
 
 #' Resolve a column's values from the sampled records
 #'
-#' A column with an input name has a field of its own. A column without one is
-#' decoded from its parent: the parent's values split on the parent's
-#' delimiter, taken at the column's position among the decoded names. The
-#' delimiter is a pattern, as awk's `split()` reads it.
+#' A field's values are its own. A decoded column's are its encoded column's
+#' values split on that column's delimiter, taken at the decoded column's
+#' position. The delimiter is a pattern, as awk's `split()` reads it.
 #'
-#' @param input_name The column's name in the file, or NA for a decoded column
-#' @param encoded_column The parent column's input name
-#' @param delimiter The parent column's delimiter
-#' @param decoded_position The column's position among the decoded names
-#' @param data_to_check Sample data, keyed on input name
+#' @param column_name The name of a field or a decoded column.
+#' @param column_info The column table.
+#' @param data_to_check Sample data, keyed on input name.
 #'
 #' @return Character vector of the column's sampled values
 #' @keywords internal
 resolve_column_values <- function(
-  input_name,
-  encoded_column,
-  delimiter,
-  decoded_position,
+  column_name,
+  column_info,
   data_to_check
 ) {
-  if (!is.na(input_name)) {
-    return(as.character(data_to_check[[input_name]]))
+  column <- column_info[column_name, on = "name"]
+  if (column$column_origin != "decoded") {
+    return(as.character(data_to_check[[column$input_name]]))
   }
-  strsplit(as.character(data_to_check[[encoded_column]]), delimiter) |>
-    vapply(`[`, character(1), decoded_position)
+  encoded <- column_info[column$encoded_column, on = "name"]
+  strsplit(
+    as.character(data_to_check[[encoded$input_name]]),
+    encoded$delimiter
+  ) |>
+    vapply(`[`, character(1), column$decoded_position)
 }
 
 #' Resolve the prefix a read drops from a column
@@ -457,224 +371,144 @@ resolve_dropped_prefix <- function(
   carried
 }
 
-#' Set up encoding columns for split/recode operations
+#' The awk expression naming where a column's value sits
 #'
-#' For columns containing multiple delimited values, generates awk code
-#' to split the column into an array and reassemble for output.
+#' A field, encoded or not, sits in its field. A decoded column sits in
+#' the element of its encoded column's array at its position. Where the
+#' encoded column is quoted, that element is one further on: the split takes
+#' the opening quote as a delimiter, which leaves an empty first element. A
+#' derived allele sits in an awk variable, `nea` for `ref` and `ea` for `alt`.
+#' A coordinate drawn from an rsid index sits nowhere in the record.
 #'
-#' @param column_info data.table with column metadata (modified in place)
+#' @param column_origin The columns' origins.
+#' @param name The columns' names.
+#' @param field_index The index of a field.
+#' @param array The array a decoded column's encoded column splits into.
+#' @param decoded_position A decoded column's position among its encoded
+#'   column's decoded names.
+#' @param encoded_quoted TRUE where a decoded column's encoded column is
+#'   quoted.
+#'
+#' @return Character vector of awk expressions, NA for a coordinate drawn
+#'   from an rsid index.
+#' @keywords internal
+awk_reference <- function(
+  column_origin,
+  name,
+  field_index = NA_integer_,
+  array = NA_character_,
+  decoded_position = NA_integer_,
+  encoded_quoted = FALSE
+) {
+  data.table::fcase(
+    column_origin == "field", paste0("$", field_index),
+    column_origin == "decoded", sprintf(
+      "%s[%i]",
+      array,
+      decoded_position + data.table::fcoalesce(encoded_quoted, FALSE)
+    ),
+    column_origin == "derived" & name == "ref", "nea",
+    column_origin == "derived", "ea",
+    default = NA_character_
+  )
+}
+
+#' Add each column's awk reference to column_info
+#'
+#' @param column_info The column table (modified in place).
+#'
+#' @return Invisible column_info (modified by reference)
+#' @keywords internal
+add_awk_references <- function(column_info) {
+  encoded <- column_info[!is.na(array)]
+  encoded_at <- match(column_info$encoded_column, encoded$name)
+  column_info[
+    ,
+    awk_reference := awk_reference(
+      column_origin,
+      name = name,
+      field_index = field_index,
+      array = encoded$array[encoded_at],
+      decoded_position = decoded_position,
+      encoded_quoted = encoded$quoted[encoded_at]
+    )
+  ][] |>
+    invisible()
+}
+
+#' Add the awk code that populates the decoded and derived columns
+#'
+#' Writes, for each encoded column, the `split()` into its array and the
+#' recode that prints its decoded columns after it, and for a derived allele,
+#' its derivation and the recode that prints it after the allele it is derived
+#' against.
+#'
+#' @param column_info The column table (modified in place).
 #'
 #' @return Invisible column_info (modified by reference)
 #' @keywords internal
 add_encoding_columns <- function(
   column_info
 ) {
-  # This function creates the following columns in column_info:
-  # - encoded_column: base awk code for encoding
-  # - split_encoding_column: awk code to split delimited values
-  # - recode_columns: awk code to recode split values
-  # - encoded_column_index: unique index for encoded columns
-  # - encoded_refs: awk references to each child's decoded value
-  #
-  # These columns are consumed by:
-  # - awk_codegen.R: get_awk_column_arrays() uses encoded_column,
-  #   split_encoding_column, recode_columns, dropped_prefix, awk_reference,
-  #   decoded_names
-  # - awk_arrays.R: uses awk_reference for column array setup
-  # - expand_single_encoded_row(): reads encoded_refs for child awk_reference
-  #
-  # If renaming these columns, update the consuming functions!
-
-  real_standard_names <- column_info[
-    !is.na(input_name) & !is.na(standard_name),
-    standard_name
-  ]
-
-  # Dropping the encoding of a column already covered by real columns lets it
-  # pass through plainly, avoiding the per-record split.
-  fully_redundant <- sapply(
-    column_info$decoded_names,
-    function(encoded) {
-      is_non_allele_encoded_column(encoded) &&
-        all(encoded %in% real_standard_names)
-    }
-  )
-  if (any(fully_redundant)) {
-    column_info[fully_redundant, delimiter := NA_character_][
-      fully_redundant,
-      decoded_names := list(list(NULL))
-    ][]
-  }
-
-  # Assign unique indices to encoded columns
-  column_info[
-    !sapply(decoded_names, is.null),
-    encoded_column_index := seq_len(.N)
-  ][
-    ,
-    c("encoded_column", "split_encoding_column", "recode_columns") :=
-      NA_character_
-  ][]
-  column_info[, encoded_refs := vector("list", .N)][]
-
-  # Generate split/recode awk code for columns with delimiters
-  if (any(!sapply(column_info$delimiter, is.na))) {
-    column_info[
-      !sapply(delimiter, is.na),
-      split_encoding_column := sprintf(
-        "split(%s, encoded%i, \"%s\")",
-        awk_reference,
-        encoded_column_index,
-        # Adding the column's quotes to the set of delimiters drops them at the
-        # same time
-        data.table::fifelse(
-          !is.na(quoted) & quoted,
-          paste0(delimiter, "|\\\""),
-          delimiter
-        )
-      )
-    ][
-      !sapply(delimiter, is.na),
-      # Keep the raw parent and append its decoded values
-      recode_columns := {
-        positions <- if (is_non_allele_encoded_column(decoded_names[[1]])) {
-          which(!decoded_names[[1]] %in% real_standard_names)
-        } else {
-          seq_along(decoded_names[[1]])
-        }
-        sprintf(
-          "%s = %s OFS %s",
-          awk_reference,
-          awk_reference,
-          encoded_array_refs(encoded_column_index, positions, quoted) |>
-            paste(collapse = " OFS ")
-        )
-      },
-      by = awk_reference
-    ][
-      !sapply(delimiter, is.na),
-      encoded_refs := Map(
-        encoded_array_refs,
-        encoded_column_index,
-        lapply(decoded_names, seq_along),
-        quoted
-      )
-    ][]
-  }
-  invisible(column_info)
-}
-
-#' Expand encoded columns into virtual columns
-#'
-#' Creates separate column_info rows for each value encoded in a single
-#' column. For example, a column with "chr:pos" becomes two virtual
-#' columns: one for chr, one for pos.
-#'
-#' @param column_info data.table with column metadata
-#'
-#' @return Expanded column_info with virtual columns added
-#' @keywords internal
-expand_encoded_columns <- function(
-  column_info
-) {
-  # TODO Incomplete if only one of chr/pos missing?
-  # Determine which columns need to be created from RSID encoding
-  missing_rsid_columns <- c("chr", "pos")[
-    !c("chr", "pos") %in%
-      c(column_info$standard_name, unlist(column_info$decoded_names))
-  ]
-
-  real_standard_names <- column_info[
-    !is.na(input_name) & !is.na(standard_name),
-    standard_name
-  ]
-
-  # The chr/pos column_info rows synthesized below are the only output
-  # columns a read cannot obtain from the file itself.
-  column_info[, from_rsid_index := FALSE][, decoded_position := NA_integer_][]
-
   column_info[
     ,
-    {
-      if (is.na(decoded_names)) {
-        .SD
-      } else if (!is.na(regex) & regex == "^(rs[0-9]+)$") {
-        # RSID-only column: create virtual chr/pos columns
-        list(
-          data.table::data.table(
-            standard_name         = missing_rsid_columns,
-            from_rsid_index       = TRUE,
-            regex                 = regex,
-            delimiter             = NA_character_,
-            field_index           = field_index,
-            quoted                = FALSE,
-            encoded_column       = input_name,
-            split_encoding_column = NA_character_,
-            recode_columns        = NA_character_
-          ),
-          .SD
-        ) |>
-          data.table::rbindlist(fill = TRUE, use.names = TRUE) |>
-          data.table::setcolorder(names(column_info))
-      } else {
-        # Regular encoded column: expand into virtual columns
-        list(
-          .SD,
-          expand_single_encoded_row(
-            .SD,
-            exclude = redundant_decoded_names(
-              decoded_names[[1]],
-              real_standard_names
-            )
-          )
-        ) |>
-          data.table::rbindlist(fill = TRUE, use.names = TRUE)
-      }
-    },
-    by = seq_len(nrow(column_info))
+    c("split_encoding_column", "recode_columns") := NA_character_
   ][
-    ,
-    -"seq_len"
-  ]
-}
-
-#' Expand a single encoded column row
-#'
-#' Creates virtual column rows for each value in an encoded column.
-#' Reads each child's awk reference from the parent's `encoded_refs`.
-#'
-#' @param row_info Single-row data.table with encoded column info
-#' @param exclude Decoded names whose virtual child rows to drop (those a real
-#'   column already supplies).
-#'
-#' @return data.table with virtual column rows, or NULL if not encoded
-#' @keywords internal
-expand_single_encoded_row <- function(
-  row_info,
-  exclude = character(0)
-) {
-  stopifnot(nrow(row_info) == 1)
-  if (is.null(row_info$decoded_names[[1]])) {
-    return(NULL)
-  }
-  row_info[
-    ,
-    .(
-      standard_name = unlist(decoded_names),
-      regex = regex,
-      delimiter = delimiter,
-      field_index = field_index,
-      awk_reference = encoded_refs[[1]],
-      decoded_position = seq_along(decoded_names[[1]]),
-      quoted = FALSE,
-      from_rsid_index = FALSE,
-      encoded_column = input_name,
-      split_encoding_column = split_encoding_column,
-      recode_columns = recode_columns
+    !is.na(array),
+    split_encoding_column := sprintf(
+      "split(%s, %s, \"%s\")",
+      awk_reference,
+      array,
+      # Adding the column's quotes to the set of delimiters drops them at the
+      # same time
+      data.table::fifelse(
+        data.table::fcoalesce(quoted, FALSE),
+        paste0(delimiter, "|\\\""),
+        delimiter
+      )
     )
-  ][!exclude, on = "standard_name"]
-}
+  ][]
 
+  decoded_references <- column_info[
+    column_origin == "decoded",
+    .(references = paste(awk_reference, collapse = " OFS ")),
+    by = .(name = encoded_column)
+  ]
+  column_info[
+    decoded_references,
+    recode_columns := sprintf(
+      "%s = %s OFS %s",
+      awk_reference,
+      awk_reference,
+      i.references
+    ),
+    on = "name"
+  ][]
+
+  derived_inputs <- column_info[
+    column_info[column_origin == "derived", unlist(derived_from)],
+    awk_reference,
+    on = "name"
+  ]
+  column_info[
+    column_origin == "derived",
+    c("split_encoding_column", "recode_columns") := .(
+      derive_other_allele(
+        a1_reference = derived_inputs[1],
+        a2_reference = derived_inputs[2],
+        known_reference = derived_inputs[3],
+        derived_reference = awk_reference
+      ),
+      sprintf(
+        "%s = %s OFS %s",
+        derived_inputs[3],
+        derived_inputs[3],
+        awk_reference
+      )
+    )
+  ][] |>
+    invisible()
+}
 
 #' Get column names from file interface
 #'
@@ -694,15 +528,12 @@ column_names <- function(
 ) {
   col_info <- finterface$column_info %||% get_column_info(finterface)
   if (!add_rsid_genomic_columns) {
-    col_info <- col_info[!(from_rsid_index)]
+    col_info <- col_info[column_origin != "rsid_index"]
   }
   if (raw) {
-    return(col_info[!is.na(input_name), input_name])
+    return(col_info[column_origin == "field", input_name])
   }
-
-  # Return standardized names, preferring standard_name over input_name.
-  # Every encoded parent is kept, so every column_info row adds a column.
-  col_info[, data.table::fcoalesce(standard_name, input_name)]
+  col_info$name
 }
 
 #' Pull fread `colClasses` overrides from column_info
@@ -730,7 +561,7 @@ column_class_overrides <- function(
     return(NULL)
   }
   if (!add_rsid_genomic_columns) {
-    col_info <- col_info[!(from_rsid_index)]
+    col_info <- col_info[column_origin != "rsid_index"]
   }
   output_cols <- col_info[, "class"][, idx := seq_len(.N)][]
   if (all(is.na(output_cols$class))) {

@@ -38,6 +38,7 @@ Collate:
     'chain_cache.R'
     'column_metadata.R'
     'column_names.R'
+    'column_origins.R'
     'complete_missing_stats.R'
     'config.R'
     'estimate_effect_from_zscore.R'

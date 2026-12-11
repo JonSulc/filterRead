@@ -9,21 +9,20 @@ build_allele_uppercase_code(column_info, required_for_if = NULL)
 \arguments{
 \item{column_info}{column_info data.table}
 
-\item{required_for_if}{Character vector of encoded `input_name`s whose
-split lives in the before_if block. NULL when there are no encoded
-columns at all.}
+\item{required_for_if}{Character vector of the names of the encoded
+columns whose split lives in the before_if block. NULL when there are no
+encoded columns at all.}
 }
 \value{
 List with `before_if` and `after_if` character vectors.
 }
 \description{
-For each row in `column_info` whose `standard_name` is `ref`, `alt`,
+For each row in `column_info` whose `name` is `ref`, `alt`,
 `allele1`, or `allele2`, emit `<ref> = toupper(<ref>)` so values leave
-awk in canonical upper-case. Native `$N` columns are uppercased before
-the if-block (so filter conditions also see canonical values). Encoded
-virtual columns (awk_reference `encodedX[i]`) are uppercased in whichever
-block already contains their split. The synthesized `nea` ref derived
-from `allele1`/`allele2` matching is skipped because its source columns
-are uppercased upstream.
+awk in canonical upper-case. Fields are uppercased before the if-block (so
+filter conditions also see canonical values). Decoded columns are
+uppercased in whichever block already contains their split. The derived
+`ref` is skipped because the columns it is derived from are uppercased
+upstream.
 }
 \keyword{internal}
