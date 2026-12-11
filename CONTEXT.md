@@ -165,11 +165,26 @@ The columns a read returns, fixed by the file interface and the query together
 rather than by how many records matched.
 _Avoid_: output columns, result shape
 
+**Standard column**:
+A column a read names the same way whichever file it comes from — `chr`,
+`pos`, `ref`, `alt`, `pval` and the rest — however the file names, spells or
+encodes it. A read returns a standard column alike from every file: the
+chromosome bare, alleles upper case, decoded columns split out, so a caller
+never needs to know how a file stored it. What a read does to return each
+standard column so is decided from the records detection samples at the start
+of the file.
+_Avoid_: canonical column (a variant set's columns in its current build),
+harmonized column (that is the downstream allele step)
+
 **Encoded column / decoded columns**:
 An encoded column packs several values behind a delimiter, as `MarkerName`
 holding `b37-c1:12345-A-G` does; its decoded columns are the components a read
 splits it into (`build`, `chr`, `pos`).
-_Avoid_: composite column, compound column, exploding
+_Avoid_: composite column, compound column, exploding, virtual column
+
+**Derived column**:
+A column a read computes from other columns of the record, as `ref` from
+`allele1`, `allele2` and the effect allele.
 
 **GWAS-VCF file**:
 A single-sample VCF whose sample column is an encoded column holding one
@@ -304,6 +319,22 @@ whether a file's chromosome column carries it on every value or only some,
 provided a record detection samples carries it.
 _Avoid_: UCSC style, naming convention (both name a whole convention, which
 differs from another by more than this prefix)
+
+**Populate**:
+Put in place a column's value, for a condition to read or a read to return:
+split an encoded column into its decoded columns, with whatever its encoding
+does to the split values; derive `ref` from `allele1` and `allele2`; or
+upper-case an allele column.
+_Avoid_: fill (`rbind.variant_set()`'s argument for padding missing columns),
+decode (only the split decodes), normalize (mapping a synonym to the spelling
+the package uses), recode (appending the decoded values to what a read
+returns)
+
+**Column origin**:
+Where a read takes a column's value from: the column's own field of the
+record, an encoded column it is decoded from, the columns it is derived from,
+or a reference lookup on the file's rsids. An encoded column takes its value
+from its own field.
 
 **awk executable**:
 The implementation of awk a read runs, such as mawk, gawk or busybox awk, as
