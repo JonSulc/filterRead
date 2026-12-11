@@ -90,7 +90,7 @@ build_awk_file_args <- function(
 compile_awk_cmd <- function(
   finterface,
   fcondition_awk = NULL,
-  column_arrays_before_conditions = NULL,
+  column_arrays_before_conditions = get_awk_column_arrays(finterface)$before_if,
   column_arrays_after_conditions = get_awk_column_arrays(finterface)$after_if,
   nlines = NULL,
   skip_header = TRUE,

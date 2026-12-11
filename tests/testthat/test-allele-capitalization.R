@@ -111,7 +111,7 @@ test_that("Already-upper-case alleles round-trip identically", {
   expect_equal(finterface[]$alt, dt$alt)
 })
 
-test_that("allele1 / allele2 columns are upper-cased on read", {
+test_that("allele1 and allele2 are upper-cased before ref is derived", {
   dt <- data.table::data.table(
     chr     = paste0("chr", 1:4),
     pos     = c(100L, 200L, 300L, 400L),
@@ -129,6 +129,8 @@ test_that("allele1 / allele2 columns are upper-cased on read", {
   result <- finterface[]
   expect_equal(result$allele1, c("A", "G", "C", "T"))
   expect_equal(result$allele2, c("G", "A", "T", "C"))
+  expect_equal(result$ref, c("A", "G", "C", "T"))
+  expect_equal(head(finterface, 4L), result)
 })
 
 test_that("Filter literals on allele columns are upper-cased at parse time", {
