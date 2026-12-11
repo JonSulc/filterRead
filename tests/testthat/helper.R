@@ -287,10 +287,10 @@ encode_column <- function(
   ][
     sample(.N, 1)
   ],
-  drop_columns = pattern$encoded_names[[1]]
+  drop_columns = pattern$decoded_names[[1]]
 ) {
   if (
-    pattern[, "build" %in% encoded_names[[1]]] &
+    pattern[, "build" %in% decoded_names[[1]]] &
       !"build" %in% names(summary_stats)) {
     summary_stats <- summary_stats[, c(.(build = "b37"), .SD)]
     drop_columns <- c(drop_columns, "build")
@@ -301,7 +301,7 @@ encode_column <- function(
     .(do.call(
       sprintf,
       list(pattern$pattern) |>
-        c(mget(pattern$encoded_names[[1]]))
+        c(mget(pattern$decoded_names[[1]]))
     )) |>
       setNames(pattern$input_name) |>
       c(.SD),

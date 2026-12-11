@@ -4,14 +4,14 @@
 \alias{match_a1_a2_to_ref}
 \title{Generate awk code for allele matching}
 \usage{
-match_a1_a2_to_ref(a1_bash_index, a2_bash_index, alt_bash_index)
+match_a1_a2_to_ref(a1_reference, a2_reference, alt_reference)
 }
 \arguments{
-\item{a1_bash_index}{Awk column ref for allele1}
+\item{a1_reference}{Awk column ref for allele1}
 
-\item{a2_bash_index}{Awk column ref for allele2}
+\item{a2_reference}{Awk column ref for allele2}
 
-\item{alt_bash_index}{Awk column ref for alt (effect allele)}
+\item{alt_reference}{Awk column ref for alt (effect allele)}
 }
 \value{
 Awk code string for allele matching

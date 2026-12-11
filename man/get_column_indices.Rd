@@ -15,7 +15,7 @@ Named list where names are column names (chr, pos, pval, etc.)
   `or_filter_condition` pointing to `or_filter_condition_rsid`.
 }
 \description{
-Extracts column name to bash index mapping from file interface, creating
+Extracts column name to awk reference mapping from file interface, creating
 an environment-like structure for evaluating R filter expressions as awk.
 For RSID-indexed files, also adds special `or_filter_condition` function.
 }

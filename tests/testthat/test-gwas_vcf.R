@@ -128,7 +128,7 @@ test_that("gwas_vcf_encoded_column_parsing describes the sample column", {
   expect_equal(parsing_info$input_name, "ukb-123")
   expect_equal(parsing_info$regex, "^([^:]*):([^:]*):([^:]*)$")
   expect_equal(
-    parsing_info$encoded_names[[1]],
+    parsing_info$decoded_names[[1]],
     c("effect", "effect_se", "log10p")
   )
   expect_equal(parsing_info$delimiter, ":")
@@ -137,7 +137,7 @@ test_that("gwas_vcf_encoded_column_parsing describes the sample column", {
 
   expect_equal(parsing_info$input_name, "trait-456")
   expect_equal(parsing_info$regex, "^([^:]*):([^:]*):([^:]*)$")
-  expect_equal(parsing_info$encoded_names[[1]], c("effect", "effect_se", "af"))
+  expect_equal(parsing_info$decoded_names[[1]], c("effect", "effect_se", "af"))
   expect_equal(parsing_info$delimiter, ":")
 })
 
@@ -156,7 +156,7 @@ test_that("gwas_vcf_encoded_column_parsing describes every key at once", {
     )
   )
   expect_equal(
-    parsing_info$encoded_names[[1]],
+    parsing_info$decoded_names[[1]],
     c(
       "effect", "effect_se", "log10p", "af", "sample_size", "zscore",
       "imputation_accuracy", "n_cases", "rsid"
@@ -170,13 +170,13 @@ test_that("gwas_vcf_encoded_column_parsing describes a single-key FORMAT", {
 
   expect_equal(parsing_info$input_name, "simple-trait")
   expect_equal(parsing_info$regex, "^([^:]*)$")
-  expect_equal(parsing_info$encoded_names[[1]], "effect")
+  expect_equal(parsing_info$decoded_names[[1]], "effect")
   expect_equal(parsing_info$delimiter, ":")
 })
 
 test_that("gwas_vcf_encoded_column_parsing names each key on its own", {
   name_of <- function(key) {
-    gwas_vcf_encoded_column_parsing("trait-1", key)$encoded_names[[1]]
+    gwas_vcf_encoded_column_parsing("trait-1", key)$decoded_names[[1]]
   }
 
   expect_equal(name_of("ES"), "effect")
@@ -195,7 +195,7 @@ test_that("gwas_vcf_encoded_column_parsing names a combination of keys", {
     gwas_vcf_encoded_column_parsing(
       "combo-trait",
       format_string
-    )$encoded_names[[1]]
+    )$decoded_names[[1]]
   }
 
   expect_equal(names_of("ES:SE"), c("effect", "effect_se"))
@@ -212,7 +212,7 @@ test_that("an unrecognized FORMAT key is named by the key itself", {
   expect_equal(parsing_info$input_name, "ukb-123")
   expect_equal(parsing_info$regex, "^([^:]*):([^:]*):([^:]*):([^:]*)$")
   expect_equal(
-    parsing_info$encoded_names[[1]],
+    parsing_info$decoded_names[[1]],
     c("effect", "effect_se", "ADF", "log10p")
   )
   expect_equal(parsing_info$delimiter, ":")
@@ -250,13 +250,13 @@ test_that("gwas_vcf_parsing = TRUE records the encoded column", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  encoded_columns <- finterface$column_info[!sapply(encoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
 
   expect_equal(nrow(encoded_columns), 1)
   expect_equal(encoded_columns$input_name, "ukbb-neale")
   expect_equal(encoded_columns$regex, "^([^:]*):([^:]*):([^:]*)$")
   expect_equal(
-    encoded_columns$encoded_names[[1]],
+    encoded_columns$decoded_names[[1]],
     c("effect", "effect_se", "log10p")
   )
   expect_equal(encoded_columns$delimiter, ":")
@@ -275,7 +275,7 @@ test_that("gwas_vcf_parsing = FALSE leaves the sample column packed", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  encoded_columns <- finterface$column_info[!sapply(encoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
 
   expect_equal(nrow(encoded_columns), 0)
 })
@@ -429,12 +429,12 @@ test_that("a GWAS-VCF with meta lines and a #CHROM header is detected", {
     suppressMessages() |>
     withr::with_output_sink(new = "/dev/null")
 
-  encoded_columns <- finterface$column_info[!sapply(encoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
 
   expect_equal(nrow(encoded_columns), 1)
   expect_equal(encoded_columns$input_name, "UKB-b-19953")
   expect_equal(
-    encoded_columns$encoded_names[[1]],
+    encoded_columns$decoded_names[[1]],
     c("effect", "effect_se", "log10p")
   )
 })
@@ -481,7 +481,7 @@ test_that("a FORMAT of only shared keys opens as a plain VCF", {
       withr::with_output_sink(new = "/dev/null")
   )
 
-  encoded_columns <- finterface$column_info[!sapply(encoded_names, is.null)]
+  encoded_columns <- finterface$column_info[!sapply(decoded_names, is.null)]
 
   expect_equal(nrow(encoded_columns), 0)
   expect_equal(finterface[]$`trait-1`, "0.3:1000")

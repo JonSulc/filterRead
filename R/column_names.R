@@ -147,7 +147,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern = "%s:%s",
       regex = "^([^:]{1,2}):([0-9]+)$",
-      encoded_names = list(c("chr", "pos")),
+      decoded_names = list(c("chr", "pos")),
       delimiter = ":"
     ),
 
@@ -155,7 +155,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern = "%s-c%s:%s-123",
       regex = "^(b3[6-8])-c([^:]{1,2}):([0-9]+)-[0-9]+$",
-      encoded_names = list(c("build", "chr", "pos")),
+      decoded_names = list(c("build", "chr", "pos")),
       delimiter = "-c|:|-"
     ),
 
@@ -163,7 +163,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern = "%s:%s:SNP",
       regex = "^([^:]+):([0-9]+):[^:]+$",
-      encoded_names = list(c("chr", "pos")),
+      decoded_names = list(c("chr", "pos")),
       delimiter = ":"
     ),
 
@@ -171,7 +171,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern = "%s:%i:a:c",
       regex = "^([^:]{1,2}):([0-9]+):[a-zA-Z]+:[a-zA-Z]+$",
-      encoded_names = list(c("chr", "pos")),
+      decoded_names = list(c("chr", "pos")),
       delimiter = ":"
     )
   ),
@@ -180,7 +180,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern = "%s:%s",
       regex = "^([^:]{1,2}):([0-9]+)$",
-      encoded_names = list(c("chr", "pos")),
+      decoded_names = list(c("chr", "pos")),
       delimiter = ":"
     )
   ),
@@ -189,7 +189,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern = "%s:%s",
       regex = "^([^:]{1,2}):([0-9]+)(?::ID)?$",
-      encoded_names = list(c("chr", "pos")),
+      decoded_names = list(c("chr", "pos")),
       delimiter = ":"
     )
   ),
@@ -198,7 +198,7 @@ summary_stats_encoded_columns <- list(
     list(
       pattern       = "%s/%s",
       regex         = "^([ACGTNacgtn]+)/([ACGTNacgtn]+)$",
-      encoded_names = list(c("ref", "alt")),
+      decoded_names = list(c("ref", "alt")),
       delimiter     = "/"
     )
   )

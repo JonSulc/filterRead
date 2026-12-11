@@ -17,7 +17,7 @@
 #' and (2) recombines the array elements for output using OFS as separator.
 #' Used for columns that contain multiple encoded values.
 #'
-#' @param bash_index The awk column reference (e.g., "$1", "$2")
+#' @param awk_reference The awk column reference (e.g., "$1", "$2")
 #' @param array_name Name for the awk array to store split values
 #' @param delimiter String used to split the column (default: " ")
 #' @param array_length Number of elements expected in the split array
@@ -25,7 +25,7 @@
 #' @return Character string containing awk code for split and recombine
 #' @keywords internal
 setup_column_array <- function(
-  bash_index,
+  awk_reference,
   array_name,
   delimiter = " ",
   array_length = 1
@@ -34,12 +34,12 @@ setup_column_array <- function(
   sprintf(
     "%s  \n%s",
     awk_split_column(
-      bash_index = bash_index,
+      awk_reference = awk_reference,
       array_name = array_name,
       delimiter = delimiter
     ),
     awk_combine_split_for_output(
-      bash_index = bash_index,
+      awk_reference = awk_reference,
       array_name = array_name,
       array_length = array_length
     )
@@ -50,20 +50,20 @@ setup_column_array <- function(
 #'
 #' Creates awk code to split a column value into an array using a delimiter.
 #'
-#' @param bash_index The awk column reference (e.g., "$1", "$2")
+#' @param awk_reference The awk column reference (e.g., "$1", "$2")
 #' @param array_name Name for the awk array to store split values
 #' @param delimiter String used to split the column
 #'
 #' @return Character string like `split($1, arr, ";")`
 #' @keywords internal
 awk_split_column <- function(
-  bash_index,
+  awk_reference,
   array_name,
   delimiter
 ) {
   sprintf(
     "split(%s, %s, \"%s\")",
-    bash_index,
+    awk_reference,
     array_name,
     delimiter
   )
@@ -74,21 +74,21 @@ awk_split_column <- function(
 #' Creates assignment that recombines array elements using OFS (output field
 #' separator). This adds the decoded values as new columns in the output.
 #'
-#' @param bash_index The awk column reference (e.g., "$1", "$2")
+#' @param awk_reference The awk column reference (e.g., "$1", "$2")
 #' @param array_name Name of the awk array containing split values
 #' @param array_length Number of elements expected in the array
 #'
 #' @return Character string like `$1 = arr[1] OFS arr[2] OFS arr[3]`
 #' @keywords internal
 awk_combine_split_for_output <- function(
-  bash_index,
+  awk_reference,
   array_name,
   array_length
 ) {
   # Generates: "$1 = arr[1] OFS arr[2]" for array_length = 2
   sprintf(
     "%s = %s",
-    bash_index,
+    awk_reference,
     sprintf("%s[%i]", array_name, seq_len(array_length)) |>
       paste(collapse = " OFS ")
   )
@@ -152,7 +152,7 @@ setup_variable_array <- function(
 
 #' Create named list mapping column names to awk column references
 #'
-#' Extracts column name to bash index mapping from file interface, creating
+#' Extracts column name to awk reference mapping from file interface, creating
 #' an environment-like structure for evaluating R filter expressions as awk.
 #' For RSID-indexed files, also adds special `or_filter_condition` function.
 #'
@@ -168,7 +168,7 @@ get_column_indices <- function(
   # Build list: list(chr = "$1", pos = "$2", pval = "$5", ...)
   column_indices <- finterface$column_info[
     !sapply(name, is.na),
-    setNames(bash_index, name)
+    setNames(awk_reference, name)
   ] |>
     as.list()
   # RSID-indexed files need special OR handling for region set queries

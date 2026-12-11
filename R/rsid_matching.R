@@ -528,7 +528,7 @@ array_loads_from_awk_conditions <- function(awk_conditions) {
 #' tabix to query dbSNP and creates awk code to match RSIDs.
 #'
 #' @param fcondition A filter_condition object
-#' @param rsid_bash_index Awk column ref for RSID column (e.g., "$3")
+#' @param rsid_reference Awk column ref for RSID column (e.g., "$3")
 #' @param index Counter for multiple branches (for unique array names)
 #'
 #' @return A named list of two `data.table`s whose row counts are independent:
@@ -544,9 +544,9 @@ array_loads_from_awk_conditions <- function(awk_conditions) {
 #' @keywords internal
 fcondition_and_rsid_to_awk <- function(
   fcondition,
-  rsid_bash_index = get_file_interface(fcondition)$column_info[
+  rsid_reference = get_file_interface(fcondition)$column_info[
     "rsid",
-    bash_index,
+    awk_reference,
     on = "name"
   ],
   index = 0
@@ -577,12 +577,12 @@ fcondition_and_rsid_to_awk <- function(
     stopifnot(fcondition[[1]] == as.symbol("or_filter_condition"))
     left <- fcondition_and_rsid_to_awk(
       fcondition[[2]],
-      rsid_bash_index,
+      rsid_reference,
       index = index
     )
     right <- fcondition_and_rsid_to_awk(
       fcondition[[3]],
-      rsid_bash_index,
+      rsid_reference,
       index = index + 1
     )
     return(list(
@@ -619,7 +619,7 @@ fcondition_and_rsid_to_awk <- function(
       print_prefix = sprintf(
         "rsid%i[%s] OFS ",
         index,
-        rsid_bash_index
+        rsid_reference
       ),
       # Tabix query as bash process substitution
       process_substitution = get_tabix_process_substitution(
@@ -632,7 +632,7 @@ fcondition_and_rsid_to_awk <- function(
         )
       ),
       # Condition: only print if RSID exists in loaded array
-      rsid_condition = sprintf("%s in rsid%i", rsid_bash_index, index)
+      rsid_condition = sprintf("%s in rsid%i", rsid_reference, index)
     )
   ]
   list(

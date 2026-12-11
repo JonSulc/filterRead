@@ -100,7 +100,7 @@ variant_keyset <- function(variants, finterface, build) {
 variant_key_expr <- function(finterface) {
   finterface$column_info[
     c("chr", "pos", "ref", "alt"),
-    paste(bash_index, collapse = ' "_" '),
+    paste(awk_reference, collapse = ' "_" '),
     on = "standard_name"
   ]
 }
@@ -136,7 +136,7 @@ new_filter_condition_impl.variant_set <- function(
     ))
   }
 
-  pos_expr <- finterface$column_info[standard_name == "pos", bash_index]
+  pos_expr <- finterface$column_info[standard_name == "pos", awk_reference]
   key_expr <- variant_key_expr(finterface)
 
   # The position pre-filter is an optimization: awk `&&` short-circuits, so the

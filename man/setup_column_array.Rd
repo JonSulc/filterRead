@@ -4,10 +4,15 @@
 \alias{setup_column_array}
 \title{Generate awk code to split and recombine a delimited column}
 \usage{
-setup_column_array(bash_index, array_name, delimiter = " ", array_length = 1)
+setup_column_array(
+  awk_reference,
+  array_name,
+  delimiter = " ",
+  array_length = 1
+)
 }
 \arguments{
-\item{bash_index}{The awk column reference (e.g., "$1", "$2")}
+\item{awk_reference}{The awk column reference (e.g., "$1", "$2")}
 
 \item{array_name}{Name for the awk array to store split values}
 

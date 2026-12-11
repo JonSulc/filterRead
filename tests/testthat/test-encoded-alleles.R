@@ -92,7 +92,7 @@ test_that("allele matching does not trigger when SNPAlleles provides ref", {
     standard_name = c(
       "chr", "pos", "SNPAlleles", "allele1", "allele2", "alt"
     ),
-    encoded_names = list(
+    decoded_names = list(
       NULL, NULL, c("ref", "alt"), NULL, NULL, NULL
     )
   )
@@ -102,7 +102,7 @@ test_that("allele matching does not trigger when SNPAlleles provides ref", {
 test_that("allele matching still triggers without an encoded ref source", {
   column_info <- data.table::data.table(
     standard_name = c("chr", "pos", "allele1", "allele2", "alt"),
-    encoded_names = list(NULL, NULL, NULL, NULL, NULL)
+    decoded_names = list(NULL, NULL, NULL, NULL, NULL)
   )
   expect_true(needs_a1_a2_to_ref_matching(column_info))
 })

@@ -21,7 +21,7 @@ For each row in `column_info` whose `standard_name` is `ref`, `alt`,
 `allele1`, or `allele2`, emit `<ref> = toupper(<ref>)` so values leave
 awk in canonical upper-case. Native `$N` columns are uppercased before
 the if-block (so filter conditions also see canonical values). Encoded
-virtual columns (bash_index `encodedX[i]`) are uppercased in whichever
+virtual columns (awk_reference `encodedX[i]`) are uppercased in whichever
 block already contains their split. The synthesized `nea` ref derived
 from `allele1`/`allele2` matching is skipped because its source columns
 are uppercased upstream.

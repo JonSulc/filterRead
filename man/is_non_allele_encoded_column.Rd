@@ -4,10 +4,10 @@
 \alias{is_non_allele_encoded_column}
 \title{Test whether a column is a non-allele encoded column}
 \usage{
-is_non_allele_encoded_column(encoded_names)
+is_non_allele_encoded_column(decoded_names)
 }
 \arguments{
-\item{encoded_names}{Character vector of decoded names, or NULL for a
+\item{decoded_names}{Character vector of decoded names, or NULL for a
 non-encoded column.}
 }
 \value{

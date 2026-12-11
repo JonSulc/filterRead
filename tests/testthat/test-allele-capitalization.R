@@ -2,9 +2,9 @@ test_that("toupper emitted for native allele columns", {
   column_info <- data.table::data.table(
     name            = c("chr", "pos", "ref", "alt", "effect", "pval"),
     standard_name   = c("chr", "pos", "ref", "alt", "effect", "pval"),
-    bash_index      = paste0("$", 1:6),
-    encoding_column = NA_character_,
-    encoded_names   = list(NULL, NULL, NULL, NULL, NULL, NULL)
+    awk_reference      = paste0("$", 1:6),
+    encoded_column = NA_character_,
+    decoded_names   = list(NULL, NULL, NULL, NULL, NULL, NULL)
   )
   expect_equal(
     build_allele_uppercase_code(column_info),
@@ -19,9 +19,9 @@ test_that("build_allele_uppercase_code emits toupper for allele1 / allele2", {
   column_info <- data.table::data.table(
     name            = c("chr", "pos", "allele1", "allele2", "alt", "pval"),
     standard_name   = c("chr", "pos", "allele1", "allele2", "alt", "pval"),
-    bash_index      = paste0("$", 1:6),
-    encoding_column = NA_character_,
-    encoded_names   = list(NULL, NULL, NULL, NULL, NULL, NULL)
+    awk_reference      = paste0("$", 1:6),
+    encoded_column = NA_character_,
+    decoded_names   = list(NULL, NULL, NULL, NULL, NULL, NULL)
   )
   expect_equal(
     build_allele_uppercase_code(column_info)$before_if,
@@ -33,9 +33,9 @@ test_that("toupper helper is empty when no allele columns are present", {
   column_info <- data.table::data.table(
     name            = c("chr", "pos", "effect", "pval"),
     standard_name   = c("chr", "pos", "effect", "pval"),
-    bash_index      = paste0("$", 1:4),
-    encoding_column = NA_character_,
-    encoded_names   = list(NULL, NULL, NULL, NULL)
+    awk_reference      = paste0("$", 1:4),
+    encoded_column = NA_character_,
+    decoded_names   = list(NULL, NULL, NULL, NULL)
   )
   expect_equal(
     build_allele_uppercase_code(column_info),
@@ -48,9 +48,9 @@ test_that("encoded virtual alleles route by required_for_if", {
   column_info <- data.table::data.table(
     name            = c("SNPAlleles", "ref", "alt"),
     standard_name   = c(NA, "ref", "alt"),
-    bash_index      = c("$1", "encoded1[1]", "encoded1[2]"),
-    encoding_column = c(NA, "SNPAlleles", "SNPAlleles"),
-    encoded_names   = list(c("ref", "alt"), NULL, NULL)
+    awk_reference      = c("$1", "encoded1[1]", "encoded1[2]"),
+    encoded_column = c(NA, "SNPAlleles", "SNPAlleles"),
+    decoded_names   = list(c("ref", "alt"), NULL, NULL)
   )
   # Encoded column not used in any condition: toupper goes in after_if.
   expect_equal(

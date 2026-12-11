@@ -4,10 +4,10 @@
 \alias{awk_split_column}
 \title{Generate awk split() function call}
 \usage{
-awk_split_column(bash_index, array_name, delimiter)
+awk_split_column(awk_reference, array_name, delimiter)
 }
 \arguments{
-\item{bash_index}{The awk column reference (e.g., "$1", "$2")}
+\item{awk_reference}{The awk column reference (e.g., "$1", "$2")}
 
 \item{array_name}{Name for the awk array to store split values}
 

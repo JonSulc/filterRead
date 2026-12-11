@@ -4,10 +4,10 @@
 \alias{awk_combine_split_for_output}
 \title{Generate awk code to reassemble split array elements for output}
 \usage{
-awk_combine_split_for_output(bash_index, array_name, array_length)
+awk_combine_split_for_output(awk_reference, array_name, array_length)
 }
 \arguments{
-\item{bash_index}{The awk column reference (e.g., "$1", "$2")}
+\item{awk_reference}{The awk column reference (e.g., "$1", "$2")}
 
 \item{array_name}{Name of the awk array containing split values}
 

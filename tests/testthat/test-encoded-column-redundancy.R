@@ -28,7 +28,7 @@ test_that("a fully-redundant encoded parent is demoted to a plain column", {
     c("chr", "pos", "chr_colon_pos", "ref", "alt", "pval")
   )
   parent <- fi$column_info[input_name == "chr_colon_pos"]
-  expect_true(is.null(parent$encoded_names[[1]]))
+  expect_true(is.null(parent$decoded_names[[1]]))
   expect_true(is.na(parent$recode_columns))
   expect_true(is.na(parent$split_encoding_column))
 })
@@ -73,7 +73,7 @@ test_that("a partially-redundant parent keeps only the surviving child", {
   expect_false(any(duplicated(column_names(fi))))
   pos_row <- fi$column_info[standard_name == "pos"]
   expect_equal(nrow(pos_row), 1L)
-  expect_equal(pos_row$bash_index, "encoded1[2]")
+  expect_equal(pos_row$awk_reference, "encoded1[2]")
   parent <- fi$column_info[input_name == "chr_colon_pos"]
   expect_equal(parent$recode_columns, "$2 = $2 OFS encoded1[2]")
   result <- fi[pos < 250]
@@ -90,10 +90,10 @@ test_that("a build-encoded parent beside real chr/pos keeps only build", {
   fi <- local_file_interface(dt = dt, build = "b38")
   expect_true("build" %in% column_names(fi))
   expect_false(any(duplicated(column_names(fi))))
-  expect_equal(fi$column_info[standard_name == "chr", bash_index], "$1")
-  expect_equal(fi$column_info[standard_name == "pos", bash_index], "$2")
+  expect_equal(fi$column_info[standard_name == "chr", awk_reference], "$1")
+  expect_equal(fi$column_info[standard_name == "pos", awk_reference], "$2")
   expect_equal(
-    fi$column_info[standard_name == "build", bash_index], "encoded1[1]"
+    fi$column_info[standard_name == "build", awk_reference], "encoded1[1]"
   )
 })
 

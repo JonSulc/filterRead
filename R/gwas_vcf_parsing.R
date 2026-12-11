@@ -107,7 +107,7 @@ gwas_vcf_encoded_column_parsing <- function(sample_name, format_string) {
       "^%s$",
       paste(rep("([^:]*)", length(keys)), collapse = ":")
     ),
-    encoded_names = list(
+    decoded_names = list(
       data.table::fifelse(known, gwas_vcf_formats[keys], keys) |> unname()
     ),
     delimiter = ":"

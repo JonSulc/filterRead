@@ -6,7 +6,7 @@
 \usage{
 fcondition_and_rsid_to_awk(
   fcondition,
-  rsid_bash_index = get_file_interface(fcondition)$column_info["rsid", bash_index, on =
+  rsid_reference = get_file_interface(fcondition)$column_info["rsid", awk_reference, on =
     "name"],
   index = 0
 )
@@ -14,7 +14,7 @@ fcondition_and_rsid_to_awk(
 \arguments{
 \item{fcondition}{A filter_condition object}
 
-\item{rsid_bash_index}{Awk column ref for RSID column (e.g., "$3")}
+\item{rsid_reference}{Awk column ref for RSID column (e.g., "$3")}
 
 \item{index}{Counter for multiple branches (for unique array names)}
 }

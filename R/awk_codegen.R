@@ -676,7 +676,7 @@ get_awk_column_arrays <- function(
   }
   column_info <- finterface$column_info
 
-  has_encoded <- !all(sapply(column_info$encoded_names, is.null))
+  has_encoded <- !all(sapply(column_info$decoded_names, is.null))
   has_prefix <- !all(is.na(column_info$dropped_prefix))
   has_alleles <- any(
     column_info$standard_name %in% ALLELE_STANDARD_NAMES,
@@ -691,7 +691,7 @@ get_awk_column_arrays <- function(
     !is.na(dropped_prefix),
     drop_prefix_code(
       prefix = dropped_prefix,
-      bash_index = bash_index,
+      awk_reference = awk_reference,
       quoted = quoted
     )
   ]
@@ -711,7 +711,7 @@ get_awk_column_arrays <- function(
   # These need to be split BEFORE condition evaluation
   required_for_if <- column_info[
     get_used_columns(fcondition, finterface),
-    encoding_column |> na.omit() |> c() |> unique(),
+    encoded_column |> na.omit() |> c() |> unique(),
     on = "name"
   ]
 
@@ -720,7 +720,7 @@ get_awk_column_arrays <- function(
   # effect-allele ordering for SNPAlleles) is applied before the condition,
   # not only on output. For plain encoded columns this is the same split()
   # call awk_split_column would emit.
-  before_if_splits <- column_info[!sapply(encoded_names, is.null)][
+  before_if_splits <- column_info[!sapply(decoded_names, is.null)][
     required_for_if,
     {
       if (.N != 0) {
@@ -729,12 +729,12 @@ get_awk_column_arrays <- function(
         character(0)
       }
     },
-    by = bash_index,
+    by = awk_reference,
     on = "name"
   ]$V1
 
   # Split remaining encoded columns AFTER condition passes (for output)
-  after_if_splits <- column_info[!sapply(encoded_names, is.null)][
+  after_if_splits <- column_info[!sapply(decoded_names, is.null)][
     !required_for_if,
     {
       if (.N != 0) {
@@ -743,18 +743,18 @@ get_awk_column_arrays <- function(
         character(0)
       }
     },
-    by = bash_index,
+    by = awk_reference,
     on = "name"
   ]$V1
 
   recode_code <- column_info[
-    !sapply(encoded_names, is.null),
+    !sapply(decoded_names, is.null),
     {
       if (.N != 0) {
         recode_columns
       }
     },
-    by = bash_index
+    by = awk_reference
   ]$V1
 
   allele_uppercase <- build_allele_uppercase_code(
@@ -780,14 +780,14 @@ get_awk_column_arrays <- function(
 #' A quoted column's values stay quoted.
 #'
 #' @param prefix The prefix a read drops from the column.
-#' @param bash_index The column's awk field or array element.
+#' @param awk_reference The column's awk field or array element.
 #' @param quoted TRUE where the column's values are quoted in the file.
 #'
 #' @return Character vector of awk statements, one per column.
 #' @keywords internal
 drop_prefix_code <- function(
   prefix,
-  bash_index,
+  awk_reference,
   quoted
 ) {
   prefix <- escape_extended_regex(prefix) |>
@@ -801,9 +801,9 @@ drop_prefix_code <- function(
   # A substitution on $0 instead of $1 assigns no field, so awk does not need
   # to rebuild the record.
   data.table::fifelse(
-    bash_index == "$1",
+    awk_reference == "$1",
     sprintf("sub(/%s/, %s)", pattern, replacement),
-    sprintf("sub(/%s/, %s, %s)", pattern, replacement, bash_index)
+    sprintf("sub(/%s/, %s, %s)", pattern, replacement, awk_reference)
   )
 }
 
@@ -813,7 +813,7 @@ drop_prefix_code <- function(
 #' `allele1`, or `allele2`, emit `<ref> = toupper(<ref>)` so values leave
 #' awk in canonical upper-case. Native `$N` columns are uppercased before
 #' the if-block (so filter conditions also see canonical values). Encoded
-#' virtual columns (bash_index `encodedX[i]`) are uppercased in whichever
+#' virtual columns (awk_reference `encodedX[i]`) are uppercased in whichever
 #' block already contains their split. The synthesized `nea` ref derived
 #' from `allele1`/`allele2` matching is skipped because its source columns
 #' are uppercased upstream.
@@ -828,26 +828,26 @@ build_allele_uppercase_code <- function(
   column_info,
   required_for_if = NULL
 ) {
-  is_native <- grepl("^\\$[0-9]+$", column_info$bash_index)
+  is_native <- grepl("^\\$[0-9]+$", column_info$awk_reference)
   is_encoded_virtual <- grepl(
     "^encoded[0-9]+\\[[0-9]+\\]$",
-    column_info$bash_index
+    column_info$awk_reference
   )
   is_allele <- column_info$standard_name %in% ALLELE_STANDARD_NAMES
 
   native <- column_info[
     is_allele & is_native,
-    sprintf("%s = toupper(%s)", bash_index, bash_index)
+    sprintf("%s = toupper(%s)", awk_reference, awk_reference)
   ]
 
   encoded_alleles <- column_info[is_allele & is_encoded_virtual]
   in_before <- encoded_alleles[
-    encoding_column %in% required_for_if,
-    sprintf("%s = toupper(%s)", bash_index, bash_index)
+    encoded_column %in% required_for_if,
+    sprintf("%s = toupper(%s)", awk_reference, awk_reference)
   ]
   in_after <- encoded_alleles[
-    !encoding_column %in% required_for_if,
-    sprintf("%s = toupper(%s)", bash_index, bash_index)
+    !encoded_column %in% required_for_if,
+    sprintf("%s = toupper(%s)", awk_reference, awk_reference)
   ]
 
   list(

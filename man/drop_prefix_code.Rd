@@ -4,12 +4,12 @@
 \alias{drop_prefix_code}
 \title{Awk code that drops the prefix a column's values carry}
 \usage{
-drop_prefix_code(prefix, bash_index, quoted)
+drop_prefix_code(prefix, awk_reference, quoted)
 }
 \arguments{
 \item{prefix}{The prefix a read drops from the column.}
 
-\item{bash_index}{The column's awk field or array element.}
+\item{awk_reference}{The column's awk field or array element.}
 
 \item{quoted}{TRUE where the column's values are quoted in the file.}
 }

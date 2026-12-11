@@ -20,10 +20,10 @@ test_that("Base column_info works", {
       class             = c("character", rep(NA_character_, 5)),
       pattern           = NA_character_,
       regex             = NA_character_,
-      encoded_names     = list(),
+      decoded_names     = list(),
       delimiter         = NA_character_,
-      input_index       = 1:6,
-      bash_index        = paste0("$", 1:6)
+      field_index       = 1:6,
+      awk_reference        = paste0("$", 1:6)
     )
   )
 })
@@ -249,7 +249,7 @@ test_that("An encoded column with no records to verify is left packed", {
     )
     result <- read_file_interface(finterface)
 
-    expect_false(any(pattern$encoded_names[[1]] %in% column_names(finterface)))
+    expect_false(any(pattern$decoded_names[[1]] %in% column_names(finterface)))
     expect_true(pattern$input_name %in% column_names(finterface))
     expect_equal(names(result), column_names(finterface))
     expect_equal(nrow(result), 0L)
@@ -279,9 +279,9 @@ test_that("resolve_column_values splits a parent on its delimiter pattern", {
   expect_equal(
     resolve_column_values(
       input_name = NA_character_,
-      encoding_column = "MarkerName",
+      encoded_column = "MarkerName",
       delimiter = "-c|:|-",
-      decoded_index = 2L,
+      decoded_position = 2L,
       data_to_check = data_to_check
     ),
     c("1", "2")
@@ -289,9 +289,9 @@ test_that("resolve_column_values splits a parent on its delimiter pattern", {
   expect_equal(
     resolve_column_values(
       input_name = "MarkerName",
-      encoding_column = NA_character_,
+      encoded_column = NA_character_,
       delimiter = NA_character_,
-      decoded_index = NA_integer_,
+      decoded_position = NA_integer_,
       data_to_check = data_to_check
     ),
     c("b37-c1:1000-123", "b37-c2:2000-456")

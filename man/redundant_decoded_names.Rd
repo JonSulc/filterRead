@@ -4,10 +4,10 @@
 \alias{redundant_decoded_names}
 \title{Decoded names of an encoded column that a real column already supplies}
 \usage{
-redundant_decoded_names(encoded_names, real_standard_names)
+redundant_decoded_names(decoded_names, real_standard_names)
 }
 \arguments{
-\item{encoded_names}{Character vector of decoded names, or NULL.}
+\item{decoded_names}{Character vector of decoded names, or NULL.}
 
 \item{real_standard_names}{Standard names supplied by real columns.}
 }

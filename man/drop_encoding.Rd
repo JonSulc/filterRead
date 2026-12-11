@@ -12,7 +12,7 @@ candidate encoding pattern.}
 }
 \value{
 A single `column_info` row with the encoding fields
-  (`pattern`, `regex`, `encoded_names`, `delimiter`) cleared.
+  (`pattern`, `regex`, `decoded_names`, `delimiter`) cleared.
 }
 \description{
 Drop a column's encoding

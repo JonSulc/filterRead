@@ -355,7 +355,7 @@ test_that("Encoded columns are correctly detected", {
 
   expect_true(all(is.na(finterface$column_info$regex)))
   expect_true(all(sapply(
-    finterface$column_info$encoded_names,
+    finterface$column_info$decoded_names,
     \(x) length(x) == 0
   )))
   expect_true(all(is.na(finterface$column_info$delimiter)))
@@ -364,7 +364,7 @@ test_that("Encoded columns are correctly detected", {
     finterface_enc$column_info[
       c("build", "chr", "pos"),
       .(
-        regex, delimiter, bash_index, encoding_column,
+        regex, delimiter, awk_reference, encoded_column,
         split_encoding_column, recode_columns
       ),
       on = "name"
@@ -372,8 +372,8 @@ test_that("Encoded columns are correctly detected", {
     data.table::data.table(
       regex = "^(b3[6-8])-c([^:]{1,2}):([0-9]+)-[0-9]+$",
       delimiter = "-c|:|-",
-      bash_index = sprintf("encoded1[%i]", 1:3),
-      encoding_column = "MarkerName",
+      awk_reference = sprintf("encoded1[%i]", 1:3),
+      encoded_column = "MarkerName",
       split_encoding_column = "split($1, encoded1, \"-c|:|-\")",
       recode_columns = "$1 = $1 OFS encoded1[1] OFS encoded1[2] OFS encoded1[3]"
     )
@@ -412,7 +412,7 @@ test_that("Encoded columns are correctly detected", {
   ])
   expect_true(finterface_enc$column_info[
     !c("MarkerName"),
-    all(sapply(encoded_names, \(x) length(x) == 0)),
+    all(sapply(decoded_names, \(x) length(x) == 0)),
     on = "name"
   ])
   expect_true(finterface_enc$column_info[
@@ -422,21 +422,21 @@ test_that("Encoded columns are correctly detected", {
   ])
   expect_true(finterface_enc$column_info[
     !c("build", "chr", "pos"),
-    all(is.na(encoding_column)),
+    all(is.na(encoded_column)),
     on = "name"
   ])
   expect_equal(
     finterface_enc$column_info[
       "MarkerName",
       .(
-        regex, encoded_names, delimiter, encoded_column_index,
+        regex, decoded_names, delimiter, encoded_column_index,
         split_encoding_column, recode_columns
       ),
       on = "name"
     ],
     data.table::data.table(
       regex                 = "^(b3[6-8])-c([^:]{1,2}):([0-9]+)-[0-9]+$",
-      encoded_names         = list(c("build", "chr", "pos")),
+      decoded_names         = list(c("build", "chr", "pos")),
       delimiter             = "-c|:|-",
       encoded_column_index  = 1,
       split_encoding_column = "split($1, encoded1, \"-c|:|-\")",
@@ -448,7 +448,7 @@ test_that("Encoded columns are correctly detected", {
     finterface_enc$column_info[
       c("build", "chr", "pos"),
       .(
-        regex, delimiter, bash_index, encoding_column,
+        regex, delimiter, awk_reference, encoded_column,
         split_encoding_column, recode_columns
       ),
       on = "name"
@@ -456,8 +456,8 @@ test_that("Encoded columns are correctly detected", {
     data.table::data.table(
       regex = "^(b3[6-8])-c([^:]{1,2}):([0-9]+)-[0-9]+$",
       delimiter = "-c|:|-",
-      bash_index = sprintf("encoded1[%i]", 1:3),
-      encoding_column = "MarkerName",
+      awk_reference = sprintf("encoded1[%i]", 1:3),
+      encoded_column = "MarkerName",
       split_encoding_column = "split($1, encoded1, \"-c|:|-\")",
       recode_columns = "$1 = $1 OFS encoded1[1] OFS encoded1[2] OFS encoded1[3]"
     )

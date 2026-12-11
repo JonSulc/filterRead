@@ -28,23 +28,23 @@ add_allele_matching_to_column_info <- function(
   # appended after it, referencing the nea variable computed by the split.
   column_info[
     standard_name == "alt",
-    encoded_names := .(c("ref"))
+    decoded_names := .(c("ref"))
   ][
     standard_name == "alt",
     encoded_refs := .(c("nea"))
   ][
     standard_name == "alt",
     split_encoding_column := match_a1_a2_to_ref(
-      a1_bash_index = column_info[standard_name == "allele1", bash_index],
-      a2_bash_index = column_info[standard_name == "allele2", bash_index],
-      alt_bash_index = column_info[standard_name == "alt", bash_index]
+      a1_reference = column_info[standard_name == "allele1", awk_reference],
+      a2_reference = column_info[standard_name == "allele2", awk_reference],
+      alt_reference = column_info[standard_name == "alt", awk_reference]
     )
   ][
     standard_name == "alt",
     recode_columns := sprintf(
       "%s = %s OFS nea",
-      column_info[standard_name == "alt", bash_index],
-      column_info[standard_name == "alt", bash_index]
+      column_info[standard_name == "alt", awk_reference],
+      column_info[standard_name == "alt", awk_reference]
     )
   ][] |>
     invisible()
@@ -73,18 +73,18 @@ add_effect_allele_to_encoded_pair <- function(
   column_info
 ) {
   is_encoded_ref_alt <- sapply(
-    column_info$encoded_names,
+    column_info$decoded_names,
     \(names) setequal(names, c("ref", "alt"))
   )
   is_effect_alt <- column_info$standard_name == "alt" &
-    sapply(column_info$encoded_names, is.null)
+    sapply(column_info$decoded_names, is.null)
   is_effect_alt[is.na(is_effect_alt)] <- FALSE
 
   if (sum(is_encoded_ref_alt) != 1 || sum(is_effect_alt) != 1) {
     return(invisible(column_info))
   }
 
-  effect_index <- column_info$bash_index[is_effect_alt]
+  effect_index <- column_info$awk_reference[is_effect_alt]
   array_name <- paste0(
     "encoded",
     column_info$encoded_column_index[is_encoded_ref_alt]
@@ -144,7 +144,7 @@ needs_a1_a2_to_ref_matching <- function(
 ) {
   ref_sources <- c(
     column_info$standard_name,
-    unlist(column_info$encoded_names)
+    unlist(column_info$decoded_names)
   )
   all(c("allele1", "allele2", "alt") %in% column_info$standard_name) &&
     !"ref" %in% ref_sources
@@ -155,16 +155,16 @@ needs_a1_a2_to_ref_matching <- function(
 #' Creates awk if/else block that determines the non-effect allele (nea)
 #' by comparing effect allele (alt) to allele1/allele2.
 #'
-#' @param a1_bash_index Awk column ref for allele1
-#' @param a2_bash_index Awk column ref for allele2
-#' @param alt_bash_index Awk column ref for alt (effect allele)
+#' @param a1_reference Awk column ref for allele1
+#' @param a2_reference Awk column ref for allele2
+#' @param alt_reference Awk column ref for alt (effect allele)
 #'
 #' @return Awk code string for allele matching
 #' @keywords internal
 match_a1_a2_to_ref <- function(
-  a1_bash_index,
-  a2_bash_index,
-  alt_bash_index
+  a1_reference,
+  a2_reference,
+  alt_reference
 ) {
   sprintf(
     "# Deduce NEA based on EA vs Allele1/Allele2
@@ -173,9 +173,9 @@ if (%s == %s) {
 } else {
   nea = %s
 }",
-    a1_bash_index,
-    alt_bash_index,
-    a2_bash_index,
-    a1_bash_index
+    a1_reference,
+    alt_reference,
+    a2_reference,
+    a1_reference
   )
 }

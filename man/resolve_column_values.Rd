@@ -6,20 +6,20 @@
 \usage{
 resolve_column_values(
   input_name,
-  encoding_column,
+  encoded_column,
   delimiter,
-  decoded_index,
+  decoded_position,
   data_to_check
 )
 }
 \arguments{
 \item{input_name}{The column's name in the file, or NA for a decoded column}
 
-\item{encoding_column}{The parent column's input name}
+\item{encoded_column}{The parent column's input name}
 
 \item{delimiter}{The parent column's delimiter}
 
-\item{decoded_index}{The column's position among the decoded names}
+\item{decoded_position}{The column's position among the decoded names}
 
 \item{data_to_check}{Sample data, keyed on input name}
 }
