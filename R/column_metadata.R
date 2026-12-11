@@ -446,7 +446,7 @@ resolve_dropped_prefix <- function(
 #' @return Character vector of awk expressions, NA for a coordinate drawn
 #'   from an rsid index.
 #' @keywords internal
-awk_reference <- function(
+emit_awk_reference <- function(
   column_origin,
   name,
   field_index = NA_integer_,
@@ -478,7 +478,7 @@ add_awk_references <- function(column_info) {
   encoded_at <- match(column_info$encoded_column, encoded$name)
   column_info[
     ,
-    awk_reference := awk_reference(
+    awk_reference := emit_awk_reference(
       column_origin,
       name = name,
       field_index = field_index,
@@ -547,7 +547,7 @@ add_encoding_columns <- function(
   column_info[
     column_origin == "derived",
     c("split_encoding_column", "recode_columns") := .(
-      derive_other_allele(
+      derive_other_allele_code(
         a1_reference = derived_inputs[1],
         a2_reference = derived_inputs[2],
         known_reference = derived_inputs[3],

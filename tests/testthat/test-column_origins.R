@@ -23,7 +23,7 @@ test_that("only a standard column drops its chromosome prefix", {
   expect_equal(finterface[]$CHR, c("chr1", "chr2"))
 })
 
-test_that("a column the file already has is not decoded, standard or not", {
+test_that("a field outranks an encoded column decoding a non-standard name", {
   finterface <- data.table::data.table(
     MarkerName = c("b37-c1:100-123", "b37-c1:200-123"), build = c("x", "y"),
     pval = c(0.1, 0.2)

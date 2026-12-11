@@ -205,8 +205,8 @@ test_that("Encoded columns are detected", {
   }
 })
 
-test_that("derive_other_allele derives the allele the known one is not", {
-  code <- derive_other_allele("$4", "$5", "$6", "nea")
+test_that("derive_other_allele_code derives the allele the known one is not", {
+  code <- derive_other_allele_code("$4", "$5", "$6", "nea")
   expect_true(grepl("if \\(\\$4 == \\$6\\)", code))
   expect_true(grepl("nea = \\$5", code))
   expect_true(grepl("nea = \\$4", code))

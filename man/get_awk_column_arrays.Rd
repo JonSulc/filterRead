@@ -14,8 +14,10 @@ columns are needed for condition evaluation)}
 }
 \value{
 List with:
-  - before_if: awk split() calls for encoded columns used in conditions
-  - after_if: awk code that drops prefixes and recodes columns
+  - before_if: the upper-casing of field alleles, and the splits and
+    derivations that populate the columns a condition reads
+  - after_if: the other splits and derivations, the prefix drops and the
+    recodes
   Or NULL if no special column handling needed.
 }
 \description{

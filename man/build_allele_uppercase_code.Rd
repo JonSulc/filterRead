@@ -9,20 +9,19 @@ build_allele_uppercase_code(column_info, required_for_if = NULL)
 \arguments{
 \item{column_info}{column_info data.table}
 
-\item{required_for_if}{Character vector of the names of the encoded
-columns whose split lives in the before_if block. NULL when there are no
-encoded columns at all.}
+\item{required_for_if}{Names of the encoded columns whose split, and of the
+derived alleles whose derivation, goes before the if. NULL when none
+does.}
 }
 \value{
 List with `before_if` and `after_if` character vectors.
 }
 \description{
-For each row in `column_info` whose `name` is `ref`, `alt`,
-`allele1`, or `allele2`, emit `<ref> = toupper(<ref>)` so values leave
-awk in canonical upper-case. Fields are uppercased before the if-block (so
-filter conditions also see canonical values). Decoded columns are
-uppercased in whichever block already contains their split. The derived
-`ref` is skipped because the columns it is derived from are uppercased
-upstream.
+For each column whose `name` is `ref`, `alt`, `allele1` or `allele2`,
+emit `<reference> = toupper(<reference>)` so values leave awk in upper
+case. A field is upper-cased before the if, so conditions see upper-case
+values. A decoded column is upper-cased in the block holding its split. A
+derived allele is skipped: the columns it is derived from are upper-cased
+before its derivation.
 }
 \keyword{internal}

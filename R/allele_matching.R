@@ -10,7 +10,7 @@
 #'
 #' @return Awk code string
 #' @keywords internal
-derive_other_allele <- function(
+derive_other_allele_code <- function(
   a1_reference,
   a2_reference,
   known_reference,

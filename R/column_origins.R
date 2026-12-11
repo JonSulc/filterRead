@@ -35,7 +35,9 @@ resolve_column_origins <- function(
   fields <- data.table::copy(fields)[
     ,
     c("column_origin", "derived_from", "rsid_column") := .(
-      "field", vector("list", .N), NA_character_
+      "field",
+      vector("list", .N),
+      NA_character_
     )
   ][]
   decoded_columns <- fields[
@@ -50,7 +52,9 @@ resolve_column_origins <- function(
     )
   ]
   suppliers <- resolve_column_suppliers(
-    fields, decoded_columns, standard_names_dt
+    fields,
+    decoded_columns = decoded_columns,
+    standard_names_dt = standard_names_dt
   )
 
   fields[

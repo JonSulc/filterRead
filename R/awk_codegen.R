@@ -664,8 +664,10 @@ resolve_read_cmd <- function(
 #'   columns are needed for condition evaluation)
 #'
 #' @return List with:
-#'   - before_if: awk split() calls for encoded columns used in conditions
-#'   - after_if: awk code that drops prefixes and recodes columns
+#'   - before_if: the upper-casing of field alleles, and the splits and
+#'     derivations that populate the columns a condition reads
+#'   - after_if: the other splits and derivations, the prefix drops and the
+#'     recodes
 #'   Or NULL if no special column handling needed.
 #' @keywords internal
 get_awk_column_arrays <- function(
@@ -794,18 +796,17 @@ drop_prefix_code <- function(
 
 #' Build awk uppercase transforms for allele columns
 #'
-#' For each row in `column_info` whose `name` is `ref`, `alt`,
-#' `allele1`, or `allele2`, emit `<ref> = toupper(<ref>)` so values leave
-#' awk in canonical upper-case. Fields are uppercased before the if-block (so
-#' filter conditions also see canonical values). Decoded columns are
-#' uppercased in whichever block already contains their split. The derived
-#' `ref` is skipped because the columns it is derived from are uppercased
-#' upstream.
+#' For each column whose `name` is `ref`, `alt`, `allele1` or `allele2`,
+#' emit `<reference> = toupper(<reference>)` so values leave awk in upper
+#' case. A field is upper-cased before the if, so conditions see upper-case
+#' values. A decoded column is upper-cased in the block holding its split. A
+#' derived allele is skipped: the columns it is derived from are upper-cased
+#' before its derivation.
 #'
 #' @param column_info column_info data.table
-#' @param required_for_if Character vector of the names of the encoded
-#'   columns whose split lives in the before_if block. NULL when there are no
-#'   encoded columns at all.
+#' @param required_for_if Names of the encoded columns whose split, and of the
+#'   derived alleles whose derivation, goes before the if. NULL when none
+#'   does.
 #' @return List with `before_if` and `after_if` character vectors.
 #' @keywords internal
 build_allele_uppercase_code <- function(
