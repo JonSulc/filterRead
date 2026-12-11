@@ -333,3 +333,45 @@ test_that(
     expect_identical(finterface[]$build, c("b37", "b37"))
   }
 )
+
+test_that("validate_column_info errors on a decoded column of no encoded one", {
+  column_info <- data.table::data.table(
+    name = c("chr", "pos"),
+    column_origin = "decoded",
+    array = NA_character_,
+    encoded_column = "chr_colon_pos"
+  )
+  expect_error(
+    validate_column_info(column_info),
+    "Got: chr, pos from chr_colon_pos",
+    fixed = TRUE
+  )
+})
+
+test_that("validate_column_info errors on two columns sharing an array", {
+  column_info <- data.table::data.table(
+    name = c("MarkerName", "SNPAlleles"),
+    column_origin = "field",
+    array = "encoded1",
+    encoded_column = NA_character_
+  )
+  expect_error(
+    validate_column_info(column_info),
+    "Got: MarkerName, SNPAlleles into encoded1",
+    fixed = TRUE
+  )
+})
+
+test_that("validate_column_info errors on a name on two columns", {
+  column_info <- data.table::data.table(
+    name = c("alt", "alt", "N", "N"),
+    column_origin = "field",
+    array = NA_character_,
+    encoded_column = NA_character_
+  )
+  expect_error(
+    validate_column_info(column_info),
+    "Repeated: alt, N",
+    fixed = TRUE
+  )
+})

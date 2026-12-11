@@ -61,6 +61,60 @@ get_column_info <- function(
     standard_names_dt = standard_names_dt
   )
   add_column_classes(column_info, standard_names_dt = standard_names_dt)
+  validate_column_info(column_info)
+}
+
+#' Check the invariants of a column table
+#'
+#' A decoded column names an encoded column, one with an array; no two
+#' columns split into one array; and each column has a name of its own.
+#'
+#' @param column_info The column table.
+#'
+#' @return `column_info`, invisibly.
+#' @keywords internal
+validate_column_info <- function(column_info) {
+  decoded_without_array <- column_info[
+    column_origin == "decoded" &
+      !encoded_column %in% column_info[!is.na(array), name],
+    .(names = toString(name)),
+    by = encoded_column
+  ]
+  if (nrow(decoded_without_array) != 0L) {
+    stop(
+      "Each decoded column must come from an encoded column with an array.\n",
+      "Got: ",
+      decoded_without_array[
+        ,
+        paste(names, "from", encoded_column, collapse = "; ")
+      ],
+      call. = FALSE
+    )
+  }
+  shared_arrays <- column_info[
+    !is.na(array),
+    .(names = toString(name), .N),
+    by = array
+  ][
+    N != 1L
+  ]
+  if (nrow(shared_arrays) != 0L) {
+    stop(
+      "Each encoded column must split into an array of its own.\n",
+      "Got: ",
+      shared_arrays[, paste(names, "into", array, collapse = "; ")],
+      call. = FALSE
+    )
+  }
+  repeated_names <- column_info[duplicated(name), unique(name)]
+  if (length(repeated_names) != 0L) {
+    stop(
+      "Each column must have a name of its own.\n",
+      "Repeated: ", toString(repeated_names),
+      call. = FALSE
+    )
+  }
+  invisible(column_info)
 }
 
 #' Read the file's fields and the standard names their names map to
