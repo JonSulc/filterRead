@@ -2,34 +2,25 @@
 % Please edit documentation in R/awk_codegen.R
 \name{get_awk_column_arrays}
 \alias{get_awk_column_arrays}
-\title{Determine column array setup for encoded/prefixed columns}
+\title{Awk code that populates the columns and shapes what a read returns}
 \usage{
 get_awk_column_arrays(finterface, fcondition = NULL)
 }
 \arguments{
-\item{finterface}{File interface with column_info containing encoding info}
+\item{finterface}{File interface with column_info.}
 
-\item{fcondition}{Optional filter condition (to determine which encoded
-columns are needed for condition evaluation)}
+\item{fcondition}{Optional filter condition, whose columns are populated
+before the if.}
 }
 \value{
 List with:
-  - before_if: the upper-casing of field alleles, and the splits and
-    derivations that populate the columns a condition reads
-  - after_if: the other splits and derivations, the prefix drops and the
-    recodes
-  Or NULL if no special column handling needed.
+  - before_if: the steps populating the columns the condition reads
+  - after_if: the other steps
+  Or NULL where the columns have no population steps.
 }
 \description{
-Analyzes file interface to determine which columns need splitting (for
-encoded values like "A;B") or a dropped prefix. Returns awk code to be
-executed before and after condition evaluation.
-}
-\details{
-Encoded columns are split into arrays, and a derived allele derived,
-before condition checks (if needed for filtering), then recombined after.
-Prefixes are dropped after filtering.
-Allele columns (ref/alt/allele1/allele2) are upper-cased before the if so
-filter conditions and the printed output both see canonical values.
+Emits the population steps of the file interface's columns, split between
+two blocks: before the if, the steps that populate the columns the
+condition reads; after it, the rest.
 }
 \keyword{internal}

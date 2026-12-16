@@ -59,8 +59,11 @@ test_that("a partially-redundant parent keeps only the surviving child", {
   pos_row <- fi$column_info[name == "pos"]
   expect_equal(nrow(pos_row), 1L)
   expect_equal(pos_row$awk_reference, "encoded1[2]")
-  parent <- fi$column_info[input_name == "chr_colon_pos"]
-  expect_equal(parent$recode_columns, "$2 = $2 OFS encoded1[2]")
+  expect_equal(
+    resolve_population_steps(fi$column_info)[action == "recode"] |>
+      emit_step(column_info = fi$column_info),
+    "$2 = $2 OFS encoded1[2]"
+  )
   result <- fi[pos < 250]
   expect_equal(nrow(result), 1L)
   expect_equal(result$chr, "1")

@@ -205,11 +205,26 @@ test_that("Encoded columns are detected", {
   }
 })
 
-test_that("derive_other_allele_code derives the allele the known one is not", {
-  code <- derive_other_allele_code("$4", "$5", "$6", "nea")
-  expect_true(grepl("if \\(\\$4 == \\$6\\)", code))
-  expect_true(grepl("nea = \\$5", code))
-  expect_true(grepl("nea = \\$4", code))
+test_that("a derived allele takes whichever allele the known one is not", {
+  finterface <- local_file_interface(
+    dt = data.table::data.table(
+      chr = "1",
+      pos = c(1L, 2L),
+      allele1 = c("A", "C"),
+      allele2 = c("G", "T"),
+      EA = c("G", "C"),
+      pval = c(0.1, 0.2)
+    )
+  )
+  expect_equal(
+    resolve_population_steps(finterface$column_info)[action == "derive"] |>
+      emit_step(column_info = finterface$column_info),
+    "if ($3 == $5) {
+  nea = $4
+} else {
+  nea = $3
+}"
+  )
 })
 
 test_that("allele1, allele2 and alt derive a ref read after alt", {

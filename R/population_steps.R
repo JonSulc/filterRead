@@ -212,3 +212,110 @@ select_steps_for <- function(steps, columns) {
   }
   populating[step_name %in% needed]
 }
+
+#' Emit the awk statements of one population step
+#'
+#' @param step One row of a population steps table.
+#' @param column_info The column table the steps were computed from.
+#'
+#' @return The step's awk statements, as one string.
+#' @keywords internal
+emit_step <- function(step, column_info) {
+  column <- column_info[step$for_column, on = "name"]
+  switch(
+    step$action,
+    decode      = emit_decode_step(column),
+    uppercase   = emit_uppercase_step(column),
+    derive      = emit_derive_step(column, column_info),
+    drop_prefix = emit_drop_prefix_step(column),
+    recode      = emit_recode_step(column, column_info),
+    append      = emit_append_step(column, column_info)
+  )
+}
+
+#' Emit the awk statements of one action's population step
+#'
+#' @param column The column table's row for the step's `for_column`.
+#' @param column_info The column table.
+#'
+#' @return The step's awk statements, as one string.
+#' @keywords internal
+emit_decode_step <- function(column) {
+  # Adding the column's quotes to the set of delimiters drops them at the same
+  # time
+  delimiter <- if (isTRUE(column$quoted)) {
+    paste0(column$delimiter, "|\\\"")
+  } else {
+    column$delimiter
+  }
+  sprintf(
+    "split(%s, %s, \"%s\")",
+    column$awk_reference,
+    column$array,
+    delimiter
+  )
+}
+
+#' @rdname emit_decode_step
+emit_uppercase_step <- function(column) {
+  sprintf("%s = toupper(%s)", column$awk_reference, column$awk_reference)
+}
+
+#' @rdname emit_decode_step
+emit_derive_step <- function(column, column_info) {
+  inputs <- column_info[column$derived_from[[1]], awk_reference, on = "name"]
+  sprintf(
+    "if (%s == %s) {
+  %s = %s
+} else {
+  %s = %s
+}",
+    inputs[1],
+    inputs[3],
+    column$awk_reference,
+    inputs[2],
+    column$awk_reference,
+    inputs[1]
+  )
+}
+
+#' @rdname emit_decode_step
+emit_drop_prefix_step <- function(column) {
+  prefix <- escape_extended_regex(column$dropped_prefix) |>
+    escape_awk_regex_delimiter()
+  quoted <- isTRUE(column$quoted)
+  pattern <- sprintf(if (quoted) '^"%s' else "^%s", prefix)
+  replacement <- if (quoted) '"\\""' else '""'
+  # A substitution on $0 instead of $1 assigns no field, so awk does not need
+  # to rebuild the record.
+  if (isTRUE(column$field_index == 1L)) {
+    return(sprintf("sub(/%s/, %s)", pattern, replacement))
+  }
+  sprintf("sub(/%s/, %s, %s)", pattern, replacement, column$awk_reference)
+}
+
+#' @rdname emit_decode_step
+emit_recode_step <- function(column, column_info) {
+  sprintf(
+    "%s = %s OFS %s",
+    column$awk_reference,
+    column$awk_reference,
+    column_info[encoded_column %in% column$name, awk_reference] |>
+      paste(collapse = " OFS ")
+  )
+}
+
+#' @rdname emit_decode_step
+emit_append_step <- function(column, column_info) {
+  known_reference <- column_info[
+    column$derived_from[[1]][3L],
+    awk_reference,
+    on = "name"
+  ]
+  sprintf(
+    "%s = %s OFS %s",
+    known_reference,
+    known_reference,
+    column$awk_reference
+  )
+}
