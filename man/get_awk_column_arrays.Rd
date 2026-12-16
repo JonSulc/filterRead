@@ -14,13 +14,15 @@ before the if.}
 }
 \value{
 List with:
-  - before_if: the steps populating the columns the condition reads
+  - before_if: the steps populating the columns the condition reads, and
+    those upper-casing the field alleles
   - after_if: the other steps
   Or NULL where the columns have no population steps.
 }
 \description{
 Emits the population steps of the file interface's columns, split between
 two blocks: before the if, the steps that populate the columns the
-condition reads; after it, the rest.
+condition reads and those that upper-case the field alleles; after it, the
+rest.
 }
 \keyword{internal}
