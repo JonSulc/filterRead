@@ -1,0 +1,214 @@
+#' Resolve the steps that populate a file's columns and shape what a read
+#' returns
+#'
+#' One step per piece of column work, each taking one of these actions:
+#'
+#' - `decode`: split an encoded column into its array, which populates its
+#'   decoded columns;
+#' - `uppercase`: upper-case an allele column a field or a decoded column
+#'   supplies;
+#' - `derive`: derive an allele from `allele1`, `allele2` and the other allele;
+#' - `drop_prefix`: drop the prefix a column's values carry from what a read
+#'   returns;
+#' - `recode`: append an encoded column's decoded columns to what a read
+#'   returns, after the encoded column;
+#' - `append`: append a derived allele to what a read returns, after the
+#'   allele it is derived against.
+#'
+#' A step's prerequisites are the earlier steps that change a column it reads,
+#' and each action reads only what the actions before it change, so the steps
+#' are in an order in which each follows its prerequisites. `drop_prefix`,
+#' `recode` and `append` change only what a read returns, which no condition
+#' reads. The table is computed from the column table whenever a program is
+#' built, and never stored.
+#'
+#' @param column_info The column table.
+#'
+#' @return A data.table with one row per step:
+#'   - `step_name`: the action and a suffix joined by `_`, the suffix being
+#'     the array for `decode` and `recode` and `for_column` otherwise;
+#'   - `action`;
+#'   - `for_column`: the name of the column the step is for, whose facts its
+#'     awk is written from;
+#'   - `changed_columns`: the names of the columns it changes;
+#'   - `prerequisite_steps`: the names of the steps that run before it;
+#'   - `changes_output_only`: TRUE where the step changes only what a read
+#'     returns.
+#' @keywords internal
+resolve_population_steps <- function(column_info) {
+  steps <- list(
+    resolve_decode_steps(column_info),
+    resolve_uppercase_steps(column_info),
+    resolve_derive_steps(column_info),
+    resolve_drop_prefix_steps(column_info),
+    resolve_recode_steps(column_info),
+    resolve_append_steps(column_info)
+  ) |>
+    data.table::rbindlist()
+  steps[
+    ,
+    prerequisite_steps := lapply(
+      seq_len(.N),
+      \(i) {
+        earlier <- seq_len(i - 1L)
+        changes_what_is_read <- vapply(
+          changed_columns[earlier],
+          \(changed) any(changed %in% read_columns[[i]]),
+          logical(1)
+        )
+        step_name[earlier][changes_what_is_read]
+      }
+    )
+  ][
+    ,
+    changes_output_only := action %in% c("drop_prefix", "recode", "append")
+  ][
+    ,
+    read_columns := NULL
+  ][]
+}
+
+#' Resolve one action's population steps
+#'
+#' @param action The steps' action.
+#' @param for_column The names of the columns the steps are for.
+#' @param name_suffix What the steps' names end in.
+#' @param read_columns,changed_columns Lists of the names of the columns each
+#'   step reads and changes.
+#'
+#' @return A data.table with one row per step: `step_name`, `action`,
+#'   `for_column`, `read_columns` and `changed_columns`.
+#' @keywords internal
+tabulate_steps <- function(
+  action,
+  for_column,
+  name_suffix = for_column,
+  read_columns,
+  changed_columns
+) {
+  data.table::data.table(
+    step_name = paste(action, name_suffix, sep = "_"),
+    action = rep(action, length(for_column)),
+    for_column = for_column,
+    read_columns = read_columns,
+    changed_columns = changed_columns
+  )
+}
+
+#' @rdname tabulate_steps
+#' @param column_info The column table.
+resolve_decode_steps <- function(column_info) {
+  column_info[
+    !is.na(array),
+    tabulate_steps(
+      "decode",
+      for_column = name,
+      name_suffix = array,
+      read_columns = as.list(name),
+      changed_columns = lapply(
+        name,
+        \(encoded_name) column_info[encoded_column %in% encoded_name, name]
+      )
+    )
+  ]
+}
+
+#' @rdname tabulate_steps
+resolve_uppercase_steps <- function(column_info) {
+  # A derived allele is derived from upper-cased alleles, so it needs no
+  # upper-casing of its own.
+  column_info[
+    name %in% ALLELE_STANDARD_NAMES & column_origin %in% c("field", "decoded"),
+    tabulate_steps(
+      "uppercase",
+      for_column = name,
+      read_columns = as.list(name),
+      changed_columns = as.list(name)
+    )
+  ]
+}
+
+#' @rdname tabulate_steps
+resolve_derive_steps <- function(column_info) {
+  column_info[
+    column_origin == "derived",
+    tabulate_steps(
+      "derive",
+      for_column = name,
+      read_columns = derived_from,
+      changed_columns = as.list(name)
+    )
+  ]
+}
+
+#' @rdname tabulate_steps
+resolve_drop_prefix_steps <- function(column_info) {
+  column_info[
+    !is.na(dropped_prefix),
+    tabulate_steps(
+      "drop_prefix",
+      for_column = name,
+      read_columns = as.list(name),
+      changed_columns = as.list(name)
+    )
+  ]
+}
+
+#' @rdname tabulate_steps
+resolve_recode_steps <- function(column_info) {
+  column_info[
+    !is.na(array),
+    tabulate_steps(
+      "recode",
+      for_column = name,
+      name_suffix = array,
+      read_columns = lapply(
+        name,
+        \(encoded_name) column_info[encoded_column %in% encoded_name, name]
+      ),
+      changed_columns = as.list(name)
+    )
+  ]
+}
+
+#' @rdname tabulate_steps
+resolve_append_steps <- function(column_info) {
+  column_info[
+    column_origin == "derived",
+    tabulate_steps(
+      "append",
+      for_column = name,
+      read_columns = as.list(name),
+      changed_columns = lapply(derived_from, \(inputs) inputs[3L])
+    )
+  ]
+}
+
+#' Select the steps that populate some columns
+#'
+#' @param steps A population steps table, from `resolve_population_steps()`.
+#' @param columns The names of the columns read.
+#'
+#' @return The rows of `steps` that change `columns`, with their prerequisites,
+#'   in the order of `steps`, so each follows its prerequisites. Steps that
+#'   change only what a read returns are left out.
+#' @keywords internal
+select_steps_for <- function(steps, columns) {
+  populating <- steps[changes_output_only == FALSE]
+  needed <- populating[
+    vapply(changed_columns, \(changed) any(changed %in% columns), logical(1)),
+    step_name
+  ]
+  repeat {
+    with_prerequisites <- populating[
+      step_name %in% needed,
+      unlist(prerequisite_steps)
+    ] |>
+      union(x = needed)
+    if (length(with_prerequisites) == length(needed)) {
+      break
+    }
+    needed <- with_prerequisites
+  }
+  populating[step_name %in% needed]
+}

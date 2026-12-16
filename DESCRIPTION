@@ -51,6 +51,7 @@ Collate:
     'gwas_vcf_parsing.R'
     'infer_build.R'
     'liftover.R'
+    'population_steps.R'
     'region_set_canonical_form.R'
     'region_set_class.R'
     'region_set_convert.R'

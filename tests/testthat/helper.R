@@ -527,6 +527,18 @@ make_decoded_chr_stats <- function(chr = "chr1") {
   )
 }
 
+# Summary statistics whose alleles reach a read only as an SNPAlleles pair
+# beside the effect allele, so ref is derived from the pair.
+make_effect_allele_pair_stats <- function() {
+  data.table::data.table(
+    chr = "1",
+    pos = c(1L, 2L),
+    SNPAlleles = c("A/G", "C/T"),
+    SNPEffectAllele = c("G", "C"),
+    pval = c(0.1, 0.2)
+  )
+}
+
 # A configuration in a temporary directory, so a test that writes one does not
 # open the caller's own. Clears what get_awk() reads on the way in, the loaded
 # configuration and the session's awk executable, and restores both on the way
