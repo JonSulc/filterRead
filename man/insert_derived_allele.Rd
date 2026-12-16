@@ -16,6 +16,6 @@ The column table, with the derived allele where it applies.
 A file carrying `allele1`, `allele2` and one of `ref` and `alt`, and
 nothing else supplying the other, derives it: whichever of `allele1` and
 `allele2` the allele it carries is not. The derived column follows that
-allele.
+allele, and is quoted where `allele1` and `allele2` both are.
 }
 \keyword{internal}

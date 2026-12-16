@@ -176,7 +176,7 @@ resolve_column_suppliers <- function(
 #' A file carrying `allele1`, `allele2` and one of `ref` and `alt`, and
 #' nothing else supplying the other, derives it: whichever of `allele1` and
 #' `allele2` the allele it carries is not. The derived column follows that
-#' allele.
+#' allele, and is quoted where `allele1` and `allele2` both are.
 #'
 #' @param column_info The column table.
 #'
@@ -194,7 +194,7 @@ insert_derived_allele <- function(column_info) {
     data.table::data.table(
       name = setdiff(c("ref", "alt"), known_allele),
       column_origin = "derived",
-      quoted = FALSE,
+      quoted = column_info[c("allele1", "allele2"), all(quoted), on = "name"],
       derived_from = list(c("allele1", "allele2", known_allele))
     ),
     column_info[-seq_len(known_at)]

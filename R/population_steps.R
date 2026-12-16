@@ -263,19 +263,41 @@ emit_uppercase_step <- function(column) {
 
 #' @rdname emit_decode_step
 emit_derive_step <- function(column, column_info) {
-  inputs <- column_info[column$derived_from[[1]], awk_reference, on = "name"]
+  inputs <- column_info[column$derived_from[[1]], on = "name"]
+  unquoted_references <- inputs[
+    ,
+    data.table::fifelse(
+      quoted,
+      sprintf("substr(%s, 2, length(%s) - 2)", awk_reference, awk_reference),
+      awk_reference
+    )
+  ]
+  # Two inputs whose quoting differs, as a decoded allele's and a quoted
+  # field's do, are compared without their quotes. The derived allele is
+  # quoted only where allele1 and allele2 both are, so otherwise an allele is
+  # copied without its quotes.
+  compared_references <- if (inputs$quoted[1L] == inputs$quoted[3L]) {
+    inputs$awk_reference
+  } else {
+    unquoted_references
+  }
+  copied_references <- if (column$quoted) {
+    inputs$awk_reference
+  } else {
+    unquoted_references
+  }
   sprintf(
     "if (%s == %s) {
   %s = %s
 } else {
   %s = %s
 }",
-    inputs[1],
-    inputs[3],
+    compared_references[1],
+    compared_references[3],
     column$awk_reference,
-    inputs[2],
+    copied_references[2],
     column$awk_reference,
-    inputs[1]
+    copied_references[1]
   )
 }
 

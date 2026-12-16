@@ -131,3 +131,44 @@ test_that("a condition reads a derived allele whatever its inputs' case", {
 
   expect_equal(finterface[ref == "T"]$pos, 200L)
 })
+
+test_that(
+  "a derived allele reads back and filters whatever its inputs' quotes",
+  {
+    decoded_inputs <- data.table::data.table(
+      chr = "1",
+      pos = c(100L, 200L),
+      SNPAlleles = c("A/G", "C/T"),
+      SNPEffectAllele = c("G", "C")
+    ) |>
+      local_file_interface(filename = "decoded.csv", dt = _, quote = TRUE)
+    expect_equal(decoded_inputs[]$ref, c("A", "T"))
+    expect_equal(decoded_inputs[ref == "T"]$pos, 200L)
+
+    field_inputs <- data.table::data.table(
+      chr = "1",
+      pos = c(100L, 200L),
+      allele1 = c("A", "C"),
+      allele2 = c("G", "T"),
+      alt = c("G", "C")
+    ) |>
+      local_file_interface(filename = "fields.csv", dt = _, quote = TRUE)
+    expect_equal(field_inputs[]$ref, c("A", "T"))
+    expect_equal(field_inputs[ref == "T"]$pos, 200L)
+
+    writeLines(
+      c(
+        "chr,pos,allele1,allele2,alt",
+        "1,100,\"A\",G,G",
+        "1,200,\"C\",T,C"
+      ),
+      "one_quoted.csv"
+    )
+    withr::defer(file.remove("one_quoted.csv"))
+    one_quoted_input <- new_file_interface("one_quoted.csv", build = "b38") |>
+      suppressMessages() |>
+      withr::with_output_sink(new = "/dev/null")
+    expect_equal(one_quoted_input[]$ref, c("A", "T"))
+    expect_equal(one_quoted_input[ref == "A"]$pos, 100L)
+  }
+)

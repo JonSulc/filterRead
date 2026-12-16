@@ -227,6 +227,49 @@ test_that("a derived allele takes whichever allele the known one is not", {
   )
 })
 
+test_that("the derive step unquotes only inputs whose quoting differs", {
+  quoted_fields <- local_file_interface(
+    filename = "quoted_fields.csv",
+    dt = data.table::data.table(
+      chr = "1",
+      pos = c(1L, 2L),
+      allele1 = c("A", "C"),
+      allele2 = c("G", "T"),
+      alt = c("G", "C")
+    ),
+    quote = TRUE
+  )
+  expect_equal(
+    resolve_population_steps(quoted_fields$column_info)[action == "derive"] |>
+      emit_step(column_info = quoted_fields$column_info),
+    "if ($3 == $5) {
+  nea = $4
+} else {
+  nea = $3
+}"
+  )
+
+  quoted_pair <- local_file_interface(
+    filename = "quoted_pair.csv",
+    dt = data.table::data.table(
+      chr = "1",
+      pos = c(1L, 2L),
+      SNPAlleles = c("A/G", "C/T"),
+      SNPEffectAllele = c("G", "C")
+    ),
+    quote = TRUE
+  )
+  expect_equal(
+    resolve_population_steps(quoted_pair$column_info)[action == "derive"] |>
+      emit_step(column_info = quoted_pair$column_info),
+    "if (encoded1[2] == substr($4, 2, length($4) - 2)) {
+  nea = encoded1[3]
+} else {
+  nea = encoded1[2]
+}"
+  )
+})
+
 test_that("allele1, allele2 and alt derive a ref read after alt", {
   local_summary_stats(alleles_as_a1_a2_alt = TRUE)
   finterface <- new_file_interface("data.csv") |>
