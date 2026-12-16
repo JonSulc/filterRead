@@ -54,7 +54,6 @@ get_column_info <- function(
     standard_names_dt = standard_names_dt
   )
   add_awk_references(column_info)
-  add_encoding_columns(column_info)
   add_column_prefixes(
     column_info,
     data_to_check,
@@ -485,80 +484,6 @@ add_awk_references <- function(column_info) {
       array = encoded$array[encoded_at],
       decoded_position = decoded_position,
       encoded_quoted = encoded$quoted[encoded_at]
-    )
-  ][] |>
-    invisible()
-}
-
-#' Add the awk code that populates the decoded and derived columns
-#'
-#' Writes, for each encoded column, the `split()` into its array and the
-#' recode that prints its decoded columns after it, and for a derived allele,
-#' its derivation and the recode that prints it after the allele it is derived
-#' against.
-#'
-#' @param column_info The column table (modified in place).
-#'
-#' @return Invisible column_info (modified by reference)
-#' @keywords internal
-add_encoding_columns <- function(
-  column_info
-) {
-  column_info[
-    ,
-    c("split_encoding_column", "recode_columns") := NA_character_
-  ][
-    !is.na(array),
-    split_encoding_column := sprintf(
-      "split(%s, %s, \"%s\")",
-      awk_reference,
-      array,
-      # Adding the column's quotes to the set of delimiters drops them at the
-      # same time
-      data.table::fifelse(
-        data.table::fcoalesce(quoted, FALSE),
-        paste0(delimiter, "|\\\""),
-        delimiter
-      )
-    )
-  ][]
-
-  decoded_references <- column_info[
-    column_origin == "decoded",
-    .(references = paste(awk_reference, collapse = " OFS ")),
-    by = .(name = encoded_column)
-  ]
-  column_info[
-    decoded_references,
-    recode_columns := sprintf(
-      "%s = %s OFS %s",
-      awk_reference,
-      awk_reference,
-      i.references
-    ),
-    on = "name"
-  ][]
-
-  derived_inputs <- column_info[
-    column_info[column_origin == "derived", unlist(derived_from)],
-    awk_reference,
-    on = "name"
-  ]
-  column_info[
-    column_origin == "derived",
-    c("split_encoding_column", "recode_columns") := .(
-      derive_other_allele_code(
-        a1_reference = derived_inputs[1],
-        a2_reference = derived_inputs[2],
-        known_reference = derived_inputs[3],
-        derived_reference = awk_reference
-      ),
-      sprintf(
-        "%s = %s OFS %s",
-        derived_inputs[3],
-        derived_inputs[3],
-        awk_reference
-      )
     )
   ][] |>
     invisible()

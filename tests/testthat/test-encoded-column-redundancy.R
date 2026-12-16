@@ -12,10 +12,9 @@ test_that("a fully-redundant encoded parent is demoted to a plain column", {
     column_names(fi),
     c("chr", "pos", "chr_colon_pos", "ref", "alt", "pval")
   )
-  parent <- fi$column_info[input_name == "chr_colon_pos"]
-  expect_true(is.null(parent$decoded_names[[1]]))
-  expect_true(is.na(parent$recode_columns))
-  expect_true(is.na(parent$split_encoding_column))
+  chr_colon_pos <- fi$column_info[input_name == "chr_colon_pos"]
+  expect_true(is.null(chr_colon_pos$decoded_names[[1]]))
+  expect_true(is.na(chr_colon_pos$array))
 })
 
 test_that(

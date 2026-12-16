@@ -29,7 +29,6 @@ SystemRequirements: bash, awk, zcat, tabix (for rsid matching and build
     inference)
 RoxygenNote: 7.3.3
 Collate:
-    'allele_matching.R'
     'awk_arrays.R'
     'awk_codegen.R'
     'awk_executable.R'
