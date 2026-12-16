@@ -316,6 +316,24 @@ test_that("finterface[v] matches on a quoted-value file", {
   expect_equal(result$alt, "G")
 })
 
+test_that("finterface[v] matches a record whose alleles are lower case", {
+  finterface <- local_file_interface(
+    dt = data.table::data.table(
+      chr = "chr1",
+      pos = 100L,
+      ref = "a",
+      alt = "g",
+      pval = 0.1
+    ),
+    build = "b38"
+  )
+  variants <- new_variant_set(
+    data.table::data.table(chr = "chr1", pos = 100L, ref = "A", alt = "G"),
+    build = "b38"
+  )
+  expect_equal(finterface[variants]$pos, 100L)
+})
+
 test_that("finterface[v] matches with an encoded parent beside real chr/pos", {
   fi <- local_file_interface(
     dt = data.table::data.table(

@@ -91,7 +91,7 @@ test_that("a derived allele follows the upper-casing of its inputs", {
   )
 })
 
-test_that("select_steps_for returns prerequisites first and no output step", {
+test_that("select_steps_for returns the steps a column needs, in order", {
   finterface <- local_file_interface(dt = make_effect_allele_pair_stats())
   steps <- resolve_population_steps(finterface$column_info)
   expect_equal(
@@ -105,4 +105,19 @@ test_that("select_steps_for returns prerequisites first and no output step", {
     )
   )
   expect_equal(select_steps_for(steps, "alt")$step_name, "uppercase_alt")
+
+  two_encoded_steps <- local_file_interface(
+    filename = "two_encoded.csv",
+    dt = data.table::data.table(
+      MarkerName = c("1:100", "1:200"),
+      SNPAlleles = c("A/G", "C/T"),
+      SNPEffectAllele = c("G", "C"),
+      pval = c(0.1, 0.2)
+    )
+  )$column_info |>
+    resolve_population_steps()
+  expect_equal(
+    select_steps_for(two_encoded_steps, "chr")$step_name,
+    "decode_encoded1"
+  )
 })
