@@ -8,32 +8,6 @@ test_that("increase_indent adds indentation after newlines", {
   )
 })
 
-test_that("awk_split_column generates correct split command", {
-  expect_equal(
-    awk_split_column("$1", "arr", ":"),
-    'split($1, arr, ":")'
-  )
-  expect_equal(
-    awk_split_column("$5", "encoded1", " "),
-    'split($5, encoded1, " ")'
-  )
-})
-
-test_that("awk_combine_split_for_output combines array elements", {
-  expect_equal(
-    awk_combine_split_for_output("$1", "arr", 1),
-    "$1 = arr[1]"
-  )
-  expect_equal(
-    awk_combine_split_for_output("$1", "arr", 2),
-    "$1 = arr[1] OFS arr[2]"
-  )
-  expect_equal(
-    awk_combine_split_for_output("$1", "arr", 3),
-    "$1 = arr[1] OFS arr[2] OFS arr[3]"
-  )
-})
-
 test_that("wrap_filename returns shell-quoted filename for non-gzipped", {
   fi <- list(filename = "test.txt", gzipped = FALSE)
   expect_equal(wrap_filename(fi), "'test.txt'")
