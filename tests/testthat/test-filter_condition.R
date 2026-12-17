@@ -194,14 +194,14 @@ test_that("Quoted values are handled correctly", {
     new_filter_condition(rlang::quo(char == "a"),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$1 == \"\\\"a\\\"\"")
   )
   expect_equal(
     new_filter_condition(rlang::quo(num == "a"),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$2 == \"a\"")
   )
 
@@ -227,7 +227,7 @@ test_that("Prefixes are handled properly", {
       rlang::quo(char == 1),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$1 == \"test1\"")
   )
   expect_equal(
@@ -235,7 +235,7 @@ test_that("Prefixes are handled properly", {
       rlang::quo(char == "test1"),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$1 == \"test1\"")
   )
 
@@ -602,14 +602,14 @@ test_that("AND code block handling works", {
       rlang::quo(chr == 1 | chr == 2),
       finterface
     ) |>
-      eval_fcondition_w_regions()
+      emit_condition()
   )
   expect_no_error(
     new_filter_condition(
       rlang::quo(pval < .05 & (chr == 1 | chr == 2)),
       finterface
     ) |>
-      eval_fcondition_w_regions()
+      emit_condition()
   )
 })
 
@@ -749,42 +749,42 @@ test_that("Parsing to command line works", {
     new_filter_condition(rlang::quo(num < 3),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$2 < 3")
   )
   expect_equal(
     new_filter_condition(rlang::quo(num > 3),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$2 > 3")
   )
   expect_equal(
     new_filter_condition(rlang::quo(num <= 3),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$2 <= 3")
   )
   expect_equal(
     new_filter_condition(rlang::quo(num >= 3),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$2 >= 3")
   )
   expect_equal(
     new_filter_condition(rlang::quo(num == 3),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$2 == 3")
   )
   expect_equal(
     new_filter_condition(rlang::quo(char == "a"),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(condition = "$1 == \"a\"")
   )
 
@@ -792,7 +792,7 @@ test_that("Parsing to command line works", {
     new_filter_condition(rlang::quo(char < 3 | num > 42),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(
       variable_arrays = NULL,
       condition = "$1 < 3 || $2 > 42",
@@ -803,7 +803,7 @@ test_that("Parsing to command line works", {
     new_filter_condition(rlang::quo(char < 3 & num > 42),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(
       variable_arrays = NULL,
       condition = "$1 < 3 && $2 > 42",
@@ -880,7 +880,7 @@ test_that("Parentheses work as expected", {
       rlang::quo((num < 3 & char == "a")),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(
       variable_arrays  = NULL,
       condition        = "($2 < 3 && $1 == \"a\")",
@@ -892,7 +892,7 @@ test_that("Parentheses work as expected", {
       rlang::quo((num < 3 & char == "a") | (123 < num & num < 234 & char == "b")),
       finterface = finterface
     ) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     list(
       variable_arrays = NULL,
       condition = "($2 < 3 && $1 == \"a\") || (123 < $2 && $2 < 234 && $1 == \"b\")",
@@ -1045,7 +1045,7 @@ test_that("Not-equal operator works with numeric values", {
   expect_equal(fc[[1]], as.symbol("neq_filter_condition"))
   expect_s3_class(fc, "neq_filter_condition")
 
-  result <- eval_fcondition(fc, finterface = finterface)
+  result <- emit_non_genomic_condition(fc, finterface = finterface)
   expect_equal(result$condition, "$2 != 3")
 })
 
@@ -1058,7 +1058,7 @@ test_that("Not-equal operator works with string values", {
   )
   expect_equal(fc[[1]], as.symbol("neq_filter_condition"))
 
-  result <- eval_fcondition(fc, finterface = finterface)
+  result <- emit_non_genomic_condition(fc, finterface = finterface)
   expect_equal(result$condition, "$1 != \"a\"")
 })
 
@@ -1069,7 +1069,7 @@ test_that("Not-equal operator works with quoted values", {
     rlang::quo(char != "a"),
     finterface = finterface
   ) |>
-    eval_fcondition(finterface = finterface)
+    emit_non_genomic_condition(finterface = finterface)
   expect_equal(result$condition, "$1 != \"\\\"a\\\"\"")
 })
 
@@ -1080,14 +1080,14 @@ test_that("Not-equal operator combines with other conditions", {
     rlang::quo(num != 3 & char != "a"),
     finterface = finterface
   )
-  result <- eval_fcondition(fc, finterface = finterface)
+  result <- emit_non_genomic_condition(fc, finterface = finterface)
   expect_equal(result$condition, "$2 != 3 && $1 != \"a\"")
 
   fc_or <- new_filter_condition(
     rlang::quo(num != 3 | char == "a"),
     finterface = finterface
   )
-  result_or <- eval_fcondition(fc_or, finterface = finterface)
+  result_or <- emit_non_genomic_condition(fc_or, finterface = finterface)
   expect_equal(result_or$condition, "$2 != 3 || $1 == \"a\"")
 })
 
@@ -1152,15 +1152,15 @@ test_that("Mixing directly and complement-stored chromosome conditions", {
   )
 })
 
-test_that("eval_region_set_from_fc honors the complement bit", {
+test_that("emit_genomic_constraint honors the complement bit", {
   finterface <- local_summary_stats_interface(prefixes = c(chr = "chr"))
   fc_complement <- new_filter_condition(rlang::quo(chr != 1), finterface)
   fc_direct <- new_filter_condition(rlang::quo(chr == 1), finterface)
-  cond_complement <- eval_fcondition_w_regions(
+  cond_complement <- emit_condition(
     fc_complement,
     finterface = finterface
   )$condition
-  cond_direct <- eval_fcondition_w_regions(
+  cond_direct <- emit_condition(
     fc_direct,
     finterface = finterface
   )$condition
@@ -1169,11 +1169,11 @@ test_that("eval_region_set_from_fc honors the complement bit", {
 
 # Under library()/installed loading the internal *_filter_condition
 # constructors live in a sealed namespace, not on the user's search path, so
-# eval_fcondition must resolve them in filterRead's namespace rather than the
-# quosure's captured environment. Parenting the capture env at baseenv()
-# reproduces that condition under devtools::load_all() too, where everything
-# is otherwise reachable from the global environment.
-test_that("eval_fcondition resolves an atomic constructor in the namespace", {
+# emit_non_genomic_condition must resolve them in filterRead's namespace
+# rather than the quosure's captured environment. Parenting the capture env
+# at baseenv() reproduces that condition under devtools::load_all() too,
+# where everything is otherwise reachable from the global environment.
+test_that("emit_non_genomic_condition resolves an atomic constructor", {
   finterface <- local_file_interface()
   user_env <- new.env(parent = baseenv())
   user_env$wanted <- c("a", "b")
@@ -1186,7 +1186,7 @@ test_that("eval_fcondition resolves an atomic constructor in the namespace", {
   )
 })
 
-test_that("eval_fcondition resolves nested constructors in a composite", {
+test_that("emit_non_genomic_condition resolves nested constructors", {
   # The outer-quosure-only strip leaves nested quosures carrying the capture
   # env, so composite conditions still fail to resolve their constructors
   # there. This guards the whole tree, not just its head.
@@ -1231,9 +1231,9 @@ test_that("non-literal RHS is evaluated from the caller environment", {
   threshold <- 3
   expect_equal(
     new_filter_condition(rlang::quo(num == threshold), finterface) |>
-      eval_fcondition(finterface = finterface),
+      emit_non_genomic_condition(finterface = finterface),
     new_filter_condition(rlang::quo(num == 3), finterface) |>
-      eval_fcondition(finterface = finterface)
+      emit_non_genomic_condition(finterface = finterface)
   )
 })
 
@@ -1347,7 +1347,7 @@ test_that("dispatch recognizes an in_filter_condition atom over a literal field"
     build = "b38"
   )
 
-  compiled <- eval_fcondition(atom, finterface = finterface)
+  compiled <- emit_non_genomic_condition(atom, finterface = finterface)
   random_code <- sub("^file", "", basename(compiled$additional_files))
   expect_equal(compiled$condition, sprintf("($2 in var%s)", random_code))
   # A literal field expression stays a membership test, never a positional
@@ -1360,7 +1360,7 @@ test_that("in_membership_atom builds a membership atom over a literal field", {
   context <- as_fc_context(finterface, rlang::quo())
   atom <- in_membership_atom("$2", c("100", "200"), context, build = "b38")
 
-  compiled <- eval_fcondition(atom, finterface = finterface)
+  compiled <- emit_non_genomic_condition(atom, finterface = finterface)
   random_code <- sub("^file", "", basename(compiled$additional_files))
   expect_equal(compiled$condition, sprintf("($2 in var%s)", random_code))
   expect_equal(readLines(compiled$additional_files), c("100", "200"))

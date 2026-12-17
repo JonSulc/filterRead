@@ -4,10 +4,10 @@
 # These functions convert R filter_condition objects into awk condition strings.
 # They handle both regular conditions (pval < 5e-8) and region set filters.
 
-#' Evaluate filter condition with its region set to awk code
+#' Emit a filter condition, its genomic constraint included, as awk
 #'
-#' Main entry point for converting a filter_condition (with an embedded
-#' region set) to awk condition strings. Handles both composite conditions
+#' Main entry point for converting a filter_condition (with its genomic
+#' constraint) to awk condition strings. Handles both composite conditions
 #' (AND/OR trees) and atomic conditions.
 #'
 #' @param fcondition A filter_condition object (call-like structure)
@@ -19,7 +19,7 @@
 #'   - variable_arrays: awk code for loading %in% arrays
 #'   - additional_files: temp files that need to be passed to awk
 #' @keywords internal
-eval_fcondition_w_regions <- function(
+emit_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
   column_indices = get_column_indices(finterface)
@@ -30,11 +30,11 @@ eval_fcondition_w_regions <- function(
       get(fcondition[[1]]),
       lapply(
         fcondition[-1],
-        eval_fcondition_w_regions,
+        emit_condition,
         column_indices = column_indices
       )
     )
-    regions_condition <- eval_region_set_from_fc(
+    regions_condition <- emit_genomic_constraint(
       fcondition,
       finterface = finterface,
       column_indices = column_indices
@@ -53,15 +53,15 @@ eval_fcondition_w_regions <- function(
     }
     return(awk_conditions)
   }
-  # For AND blocks, evaluate non-genomic conditions first
-  awk_conditions <- eval_fcondition(
+  # For AND blocks, emit the non-genomic conditions first
+  awk_conditions <- emit_non_genomic_condition(
     fcondition,
     column_indices = column_indices
   )
   # Then add the rule conditions (chr == X && Y <= pos && pos <= Z)
   awk_conditions$condition <- c(
     awk_conditions$condition,
-    eval_region_set_from_fc(
+    emit_genomic_constraint(
       fcondition,
       finterface = finterface,
       column_indices = column_indices
@@ -82,11 +82,11 @@ eval_fcondition_w_regions <- function(
   awk_conditions
 }
 
-#' Evaluate non-genomic filter conditions to awk
+#' Emit the non-genomic part of a filter condition as awk
 #'
-#' Converts filter_condition expressions (excluding the region set) to awk
-#' conditions by evaluating them in an environment where column names resolve
-#' to awk column references.
+#' Converts filter_condition expressions (excluding the genomic constraint) to
+#' awk conditions by evaluating them in an environment where column names
+#' resolve to awk column references.
 #'
 #' @param fcondition A filter_condition object (excluding genomic parts)
 #' @param finterface File interface for column mappings
@@ -94,7 +94,7 @@ eval_fcondition_w_regions <- function(
 #'
 #' @return List with condition string and optional variable_arrays/files
 #' @keywords internal
-eval_fcondition <- function(
+emit_non_genomic_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
   column_indices = get_column_indices(finterface)
@@ -133,7 +133,7 @@ eval_fcondition <- function(
 #'   match nothing, or NULL when they impose no constraint: an unconstrained
 #'   condition, or positions handled through an RSID index
 #' @keywords internal
-eval_region_set_from_fc <- function(
+emit_genomic_constraint <- function(
   fcondition,
   finterface,
   column_indices
@@ -154,7 +154,7 @@ eval_region_set_from_fc <- function(
   # Convert each rule to an awk condition, combine with ||
   regions_fcs <- regions[
     ,
-    single_rule_to_fc(
+    emit_rule(
       .(chr = chr, start = start, end = end),
       column_indices,
       finterface
@@ -188,7 +188,7 @@ eval_region_set_from_fc <- function(
 #' @return Character string like
 #'   `($1 == "1" || $1 == "chr1") && 1000 <= $2 && $2 <= 2000`
 #' @keywords internal
-single_rule_to_fc <- function(
+emit_rule <- function(
   rule,
   column_indices,
   finterface

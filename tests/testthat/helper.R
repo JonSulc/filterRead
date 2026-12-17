@@ -442,7 +442,7 @@ test_in_fc <- function(
     fcall,
     finterface = finterface
   ) |>
-    eval_fcondition(finterface = finterface)
+    emit_non_genomic_condition(finterface = finterface)
   expect_true(
     file.exists(awk_condition_list$additional_files)
   )
