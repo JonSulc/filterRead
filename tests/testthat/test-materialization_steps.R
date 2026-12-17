@@ -1,7 +1,7 @@
 test_that("a recode follows the prefix drops of its decoded columns", {
   finterface <- local_file_interface(dt = make_decoded_chr_stats())
   expect_equal(
-    resolve_population_steps(finterface$column_info),
+    resolve_materialization_steps(finterface$column_info),
     data.table::data.table(
       step_name = c(
         "decode_encoded1",
@@ -34,7 +34,7 @@ test_that("a recode follows the prefix drops of its decoded columns", {
 test_that("a derived allele follows the upper-casing of its inputs", {
   finterface <- local_file_interface(dt = make_effect_allele_pair_stats())
   expect_equal(
-    resolve_population_steps(finterface$column_info),
+    resolve_materialization_steps(finterface$column_info),
     data.table::data.table(
       step_name = c(
         "decode_encoded1",
@@ -93,7 +93,7 @@ test_that("a derived allele follows the upper-casing of its inputs", {
 
 test_that("select_steps_for returns the steps a column needs, in order", {
   finterface <- local_file_interface(dt = make_effect_allele_pair_stats())
-  steps <- resolve_population_steps(finterface$column_info)
+  steps <- resolve_materialization_steps(finterface$column_info)
   expect_equal(
     select_steps_for(steps, "ref")$step_name,
     c(
@@ -115,7 +115,7 @@ test_that("select_steps_for returns the steps a column needs, in order", {
       pval = c(0.1, 0.2)
     )
   )$column_info |>
-    resolve_population_steps()
+    resolve_materialization_steps()
   expect_equal(
     select_steps_for(two_encoded_steps, "chr")$step_name,
     "decode_encoded1"

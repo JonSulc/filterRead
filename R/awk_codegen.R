@@ -647,22 +647,22 @@ resolve_read_cmd <- function(
   build_file_read_cmd(finterface)
 }
 
-#' Awk code that populates the columns and shapes what a read returns
+#' Awk code that materializes the columns and shapes what a read returns
 #'
-#' Emits the population steps of the file interface's columns, split between
-#' two blocks: before the if, the steps that populate the columns the
-#' condition reads and those that upper-case the field alleles; after it, the
-#' rest.
+#' Emits the materialization steps of the file interface's columns, split
+#' between two blocks: before the if, the steps that materialize the columns
+#' the condition reads and those that upper-case the field alleles; after it,
+#' the rest.
 #'
 #' @param finterface File interface with column_info.
-#' @param fcondition Optional filter condition, whose columns are populated
+#' @param fcondition Optional filter condition, whose columns are materialized
 #'   before the if.
 #'
 #' @return List with:
-#'   - before_if: the steps populating the columns the condition reads, and
+#'   - before_if: the steps materializing the columns the condition reads, and
 #'     those upper-casing the field alleles
 #'   - after_if: the other steps
-#'   Or NULL where the columns have no population steps.
+#'   Or NULL where the columns have no materialization steps.
 #' @keywords internal
 get_awk_column_arrays <- function(
   finterface,
@@ -672,7 +672,7 @@ get_awk_column_arrays <- function(
     return()
   }
   column_info <- finterface$column_info
-  steps <- resolve_population_steps(column_info)
+  steps <- resolve_materialization_steps(column_info)
   if (nrow(steps) == 0L) {
     return()
   }

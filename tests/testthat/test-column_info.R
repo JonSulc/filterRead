@@ -217,7 +217,7 @@ test_that("a derived allele takes whichever allele the known one is not", {
     )
   )
   expect_equal(
-    resolve_population_steps(finterface$column_info)[action == "derive"] |>
+    resolve_materialization_steps(finterface$column_info)[action == "derive"] |>
       emit_step(column_info = finterface$column_info),
     "if ($3 == $5) {
   nea = $4
@@ -240,7 +240,9 @@ test_that("the derive step unquotes only inputs whose quoting differs", {
     quote = TRUE
   )
   expect_equal(
-    resolve_population_steps(quoted_fields$column_info)[action == "derive"] |>
+    resolve_materialization_steps(quoted_fields$column_info)[
+      action == "derive"
+    ] |>
       emit_step(column_info = quoted_fields$column_info),
     "if ($3 == $5) {
   nea = $4
@@ -260,7 +262,9 @@ test_that("the derive step unquotes only inputs whose quoting differs", {
     quote = TRUE
   )
   expect_equal(
-    resolve_population_steps(quoted_pair$column_info)[action == "derive"] |>
+    resolve_materialization_steps(quoted_pair$column_info)[
+      action == "derive"
+    ] |>
       emit_step(column_info = quoted_pair$column_info),
     "if (encoded1[2] == substr($4, 2, length($4) - 2)) {
   nea = encoded1[3]

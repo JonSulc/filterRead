@@ -320,15 +320,15 @@ provided a record detection samples carries it.
 _Avoid_: UCSC style, naming convention (both name a whole convention, which
 differs from another by more than this prefix)
 
-**Populate**:
+**Materialize**:
 Put in place a column's value, for a condition to read or a read to return:
 split an encoded column into its decoded columns, with whatever its encoding
 does to the split values; derive `ref` from `allele1` and `allele2`; or
 upper-case an allele column.
-_Avoid_: fill (`rbind.variant_set()`'s argument for padding missing columns),
-decode (only the split decodes), normalize (mapping a synonym to the spelling
-the package uses), recode (appending the decoded values to what a read
-returns)
+_Avoid_: populate (in summary statistics a population is a group of people),
+fill (`rbind.variant_set()`'s argument for padding missing columns), decode
+(only the split decodes), normalize (mapping a synonym to the spelling the
+package uses), recode (appending the decoded values to what a read returns)
 
 **Column origin**:
 Where a read takes a column's value from: the column's own field of the

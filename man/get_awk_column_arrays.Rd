@@ -2,27 +2,27 @@
 % Please edit documentation in R/awk_codegen.R
 \name{get_awk_column_arrays}
 \alias{get_awk_column_arrays}
-\title{Awk code that populates the columns and shapes what a read returns}
+\title{Awk code that materializes the columns and shapes what a read returns}
 \usage{
 get_awk_column_arrays(finterface, fcondition = NULL)
 }
 \arguments{
 \item{finterface}{File interface with column_info.}
 
-\item{fcondition}{Optional filter condition, whose columns are populated
+\item{fcondition}{Optional filter condition, whose columns are materialized
 before the if.}
 }
 \value{
 List with:
-  - before_if: the steps populating the columns the condition reads, and
+  - before_if: the steps materializing the columns the condition reads, and
     those upper-casing the field alleles
   - after_if: the other steps
-  Or NULL where the columns have no population steps.
+  Or NULL where the columns have no materialization steps.
 }
 \description{
-Emits the population steps of the file interface's columns, split between
-two blocks: before the if, the steps that populate the columns the
-condition reads and those that upper-case the field alleles; after it, the
-rest.
+Emits the materialization steps of the file interface's columns, split
+between two blocks: before the if, the steps that materialize the columns
+the condition reads and those that upper-case the field alleles; after it,
+the rest.
 }
 \keyword{internal}

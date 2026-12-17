@@ -1,9 +1,9 @@
-#' Resolve the steps that populate a file's columns and shape what a read
+#' Resolve the steps that materialize a file's columns and shape what a read
 #' returns
 #'
 #' One step per piece of column work, each taking one of these actions:
 #'
-#' - `decode`: split an encoded column into its array, which populates its
+#' - `decode`: split an encoded column into its array, which materializes its
 #'   decoded columns;
 #' - `uppercase`: upper-case an allele column a field or a decoded column
 #'   supplies;
@@ -35,7 +35,7 @@
 #'   - `changes_output_only`: TRUE where the step changes only what a read
 #'     returns.
 #' @keywords internal
-resolve_population_steps <- function(column_info) {
+resolve_materialization_steps <- function(column_info) {
   steps <- list(
     resolve_decode_steps(column_info),
     resolve_uppercase_steps(column_info),
@@ -68,7 +68,7 @@ resolve_population_steps <- function(column_info) {
   ][]
 }
 
-#' Resolve one action's population steps
+#' Resolve one action's materialization steps
 #'
 #' @param action The steps' action.
 #' @param for_column The names of the columns the steps are for.
@@ -184,9 +184,10 @@ resolve_append_steps <- function(column_info) {
   ]
 }
 
-#' Select the steps that populate some columns
+#' Select the steps that materialize some columns
 #'
-#' @param steps A population steps table, from `resolve_population_steps()`.
+#' @param steps A materialization steps table, from
+#'   `resolve_materialization_steps()`.
 #' @param columns The names of the columns read.
 #'
 #' @return The rows of `steps` that change `columns`, with their prerequisites,
@@ -194,13 +195,13 @@ resolve_append_steps <- function(column_info) {
 #'   change only what a read returns are left out.
 #' @keywords internal
 select_steps_for <- function(steps, columns) {
-  populating <- steps[changes_output_only == FALSE]
-  needed <- populating[
+  materializing <- steps[changes_output_only == FALSE]
+  needed <- materializing[
     vapply(changed_columns, \(changed) any(changed %in% columns), logical(1)),
     step_name
   ]
   repeat {
-    with_prerequisites <- populating[
+    with_prerequisites <- materializing[
       step_name %in% needed,
       unlist(prerequisite_steps)
     ] |>
@@ -210,12 +211,12 @@ select_steps_for <- function(steps, columns) {
     }
     needed <- with_prerequisites
   }
-  populating[step_name %in% needed]
+  materializing[step_name %in% needed]
 }
 
-#' Emit the awk statements of one population step
+#' Emit the awk statements of one materialization step
 #'
-#' @param step One row of a population steps table.
+#' @param step One row of a materialization steps table.
 #' @param column_info The column table the steps were computed from.
 #'
 #' @return The step's awk statements, as one string.
@@ -233,7 +234,7 @@ emit_step <- function(step, column_info) {
   )
 }
 
-#' Emit the awk statements of one action's population step
+#' Emit the awk statements of one action's materialization step
 #'
 #' @param column The column table's row for the step's `for_column`.
 #' @param column_info The column table.

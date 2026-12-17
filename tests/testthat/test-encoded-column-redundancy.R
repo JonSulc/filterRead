@@ -59,7 +59,7 @@ test_that("a partially-redundant parent keeps only the surviving child", {
   expect_equal(nrow(pos_row), 1L)
   expect_equal(pos_row$awk_reference, "encoded1[2]")
   expect_equal(
-    resolve_population_steps(fi$column_info)[action == "recode"] |>
+    resolve_materialization_steps(fi$column_info)[action == "recode"] |>
       emit_step(column_info = fi$column_info),
     "$2 = $2 OFS encoded1[2]"
   )
