@@ -1,12 +1,8 @@
 #' Require the columns needed for variant-identity filtering
 #'
 #' `finterface[v]` matches on `chr`, `pos`, `ref`, and `alt`, and errors when
-#' any is absent. Each must map to a real input column: a coordinate available
-#' only via an encoded parent (e.g. a `chr:pos` field split into virtual
-#' `chr`/`pos` with no real column of their own) is rejected, because the
-#' codegen does not split such a column, so a match would return no records; a
-#' coordinate that also has its own real column is accepted. rsid-indexed files,
-#' which lack `chr`/`pos`, are rejected too.
+#' any is absent. Each may be a field, a decoded column or a derived column.
+#' rsid-indexed files, which lack `chr`/`pos`, are rejected too.
 #'
 #' @param finterface A file_interface object.
 #' @return `finterface` invisibly; stops with a clear error if unsupported.
@@ -25,18 +21,6 @@ require_variant_columns <- function(finterface) {
     stop(
       "`finterface[v]` requires the file to expose chr, pos, ref, alt; ",
       "missing: ", paste(missing_cols, collapse = ", "),
-      call. = FALSE
-    )
-  }
-  encoded_cols <- finterface$column_info[
-    name %in% required & column_origin %in% c("decoded", "derived"),
-    name
-  ]
-  if (length(encoded_cols) != 0L) {
-    stop(
-      "`finterface[v]` does not yet support variant filtering over encoded ",
-      "coordinate columns; these arrive via an encoded column: ",
-      paste(encoded_cols, collapse = ", "),
       call. = FALSE
     )
   }
