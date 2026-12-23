@@ -443,12 +443,12 @@ build_comment_filter_pattern <- function(comment_prefix) {
   sprintf("/%s/ { next }", escaped_prefix)
 }
 
-#' Build awk pattern to skip header line
+#' Build awk pattern to skip the header
 #'
-#' Skips the first non-comment line (header) using a flag-based approach.
+#' Skips the first non-comment record, the header, using a flag-based approach.
 #' This pattern must be placed AFTER the comment filtering pattern.
 #'
-#' @return Awk pattern that skips the first non-comment line
+#' @return Awk pattern that skips the first non-comment record
 #' @keywords internal
 build_header_skip_pattern <- function() {
   "!header_skipped { header_skipped = 1; next }"
@@ -487,11 +487,11 @@ build_line_limit_code <- function(nlines) {
 
 #' Build awk BEGIN block
 #'
-#' Creates BEGIN block with field separator setup and optional line counting
-#' variables for output limiting.
+#' Creates BEGIN block with field separator setup and, under a record cap, the
+#' variables that count the records output.
 #'
 #' @param sep Field separator character
-#' @param nlines Optional output line limit
+#' @param nlines Optional record cap
 #' @param use_command_line_fs If TRUE, FS is set on command line (for
 #'   multi-file processing with different separators)
 #'

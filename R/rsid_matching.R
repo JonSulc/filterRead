@@ -473,6 +473,7 @@ get_tabix_process_substitution <- function(
     paste(regions, collapse = " ")
   )
 }
+
 #' Wrap condition in parentheses
 #'
 #' Adds parentheses around a condition for correct operator precedence.

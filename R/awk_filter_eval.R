@@ -34,16 +34,10 @@ emit_condition <- function(
   # The tests are emitted in the order the program runs them, the genomic
   # constraint's last, so the first emitted is the one the program runs
   # first.
-  is_and_block <- non_genomic_is_and_block(fcondition)
-  if (is_and_block) {
-    awk_conditions <- emit_non_genomic_condition(
-      fcondition,
-      column_references = column_references,
-      steps = steps,
-      leading_test = leading_test
-    )
-  } else {
-    # For non-AND blocks (i.e., OR at top level), recursively process children
+  holds_or <- !non_genomic_is_and_block(fcondition)
+  if (holds_or) {
+    # A condition holding an OR is emitted operand by operand, each with its
+    # own genomic constraint.
     awk_conditions <- do.call(
       get(fcondition[[1]]),
       lapply(
@@ -53,6 +47,13 @@ emit_condition <- function(
         steps = steps,
         leading_test = leading_test
       )
+    )
+  } else {
+    awk_conditions <- emit_non_genomic_condition(
+      fcondition,
+      column_references = column_references,
+      steps = steps,
+      leading_test = leading_test
     )
   }
   regions_condition <- emit_genomic_constraint(
@@ -65,7 +66,7 @@ emit_condition <- function(
   # or_filter_condition joins its operands with a bare ||, so the children's
   # condition is parenthesized to keep && from binding to the last operand
   # alone.
-  if (!is_and_block &&
+  if (holds_or &&
     length(regions_condition) != 0L &&
     length(awk_conditions$condition) != 0L) {
     awk_conditions <- lp_filter_condition(awk_conditions)
@@ -316,8 +317,8 @@ fcondition_to_awk <- function(
 ) {
   finterface <- get_file_interface(fcondition)
   steps <- resolve_materialization_steps(finterface$column_info)
-  # emit_condition() records here the steps of the first test the program
-  # runs, which run ahead of the `if`.
+  # materialize_ahead_of_test() records here the steps of the first test the
+  # program runs, which run ahead of the `if`.
   leading_test <- new.env()
   fcondition_awk <- fcondition_and_rsid_to_awk(
     fcondition,

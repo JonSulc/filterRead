@@ -9,7 +9,7 @@ build_awk_begin_block(sep, nlines = NULL, use_command_line_fs = FALSE)
 \arguments{
 \item{sep}{Field separator character}
 
-\item{nlines}{Optional output line limit}
+\item{nlines}{Optional record cap}
 
 \item{use_command_line_fs}{If TRUE, FS is set on command line (for
 multi-file processing with different separators)}
@@ -18,7 +18,7 @@ multi-file processing with different separators)}
 Awk BEGIN block string
 }
 \description{
-Creates BEGIN block with field separator setup and optional line counting
-variables for output limiting.
+Creates BEGIN block with field separator setup and, under a record cap, the
+variables that count the records output.
 }
 \keyword{internal}

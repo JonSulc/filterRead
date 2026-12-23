@@ -2,15 +2,15 @@
 % Please edit documentation in R/awk_codegen.R
 \name{build_header_skip_pattern}
 \alias{build_header_skip_pattern}
-\title{Build awk pattern to skip header line}
+\title{Build awk pattern to skip the header}
 \usage{
 build_header_skip_pattern()
 }
 \value{
-Awk pattern that skips the first non-comment line
+Awk pattern that skips the first non-comment record
 }
 \description{
-Skips the first non-comment line (header) using a flag-based approach.
+Skips the first non-comment record, the header, using a flag-based approach.
 This pattern must be placed AFTER the comment filtering pattern.
 }
 \keyword{internal}
