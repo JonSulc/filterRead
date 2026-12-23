@@ -570,45 +570,6 @@ new_filter_condition_impl.quosure <- function(
 #' @export
 `new_filter_condition_impl.(` <- new_filter_condition_impl.quosure
 
-#' Get column names used in a filter_condition
-#'
-#' Recursively extracts all column names referenced in a filter_condition,
-#' including those implied by its genomic constraint.
-#'
-#' @param fcondition A filter_condition object
-#' @param finterface file_interface for column name resolution
-#' @return Character vector of column names used in the condition
-#' @keywords internal
-get_used_columns <- function(
-  fcondition,
-  finterface = get_file_interface(fcondition)
-) {
-  gconstraint <- if (is.filter_condition(fcondition)) {
-    genomic_constraint(fcondition)
-  }
-  gconstraint_columns <- c(
-    if (any(!is.na(gconstraint$chr))) "chr",
-    if (any(1L < gconstraint$start, !is.na(gconstraint$end))) "pos"
-  )
-
-  if (rlang::is_quosure(fcondition)) {
-    return(sapply(
-      fcondition[-1],
-      get_used_columns,
-      get_file_interface(fcondition)
-    ) |>
-      unlist() |>
-      c(gconstraint_columns) |>
-      unique())
-  }
-  intersect(
-    finterface$column_info$name,
-    as.character(fcondition)
-  ) |>
-    c(gconstraint_columns) |>
-    unique()
-}
-
 #' Get the file interface from a filter condition
 #'
 #' Extracts the file interface object stored in the filter condition's

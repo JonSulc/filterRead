@@ -1025,18 +1025,6 @@ test_that("new_filter_condition.name evaluates name to get value", {
   expect_equal(genomic_constraint(fc), gr)
 })
 
-test_that("get_used_columns fuctions within nested conditions", {
-  finterface <- local_summary_stats_interface()
-  fcondition <- new_filter_condition(
-    rlang::quo((chr == 1 | pval < .05) | (alt == "A" & ref == "C")),
-    finterface
-  )
-  expect_equal(
-    sort(get_used_columns(fcondition)),
-    sort(c("alt", "chr", "pval", "ref"))
-  )
-})
-
 test_that("Not-equal operator works with numeric values", {
   finterface <- local_file_interface()
 
@@ -1805,15 +1793,6 @@ test_that("combining conditions records the constraint on one node only", {
   expect_null(genomic_constraint(wrapped[[2]]))
 
   expect_null(genomic_constraint(unconstrained_condition(build = "b38")))
-})
-
-test_that("get_used_columns names no coordinate column without one", {
-  finterface <- local_summary_stats_interface(build = "b38")
-  expect_equal(
-    new_filter_condition(rlang::quo(pval < 0.05), finterface, build = "b38") |>
-      get_used_columns(finterface),
-    "pval"
-  )
 })
 
 test_that("genomic_constraint errors on anything but a filter condition", {
