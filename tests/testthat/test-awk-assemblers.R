@@ -69,7 +69,7 @@ test_that("build_read_only_awk_cmd drops comment records", {
   )
 })
 
-test_that("build_read_only_awk_cmd trims a prefix from every record", {
+test_that("build_read_only_awk_cmd trims the prefix from the header alone", {
   local_awk()
   finterface <- list(
     filename = "test.txt",
@@ -84,14 +84,14 @@ test_that("build_read_only_awk_cmd trims a prefix from every record", {
   FS = \"\t\"
   OFS = \"\t\"
 }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   print $0
 }' 'test.txt'"
   )
 })
 
-test_that("build_read_only_awk_cmd drops comment records and trims the rest", {
+test_that("build_read_only_awk_cmd trims the header below comment records", {
   local_awk()
   finterface <- list(
     filename = "test.txt",
@@ -107,8 +107,8 @@ test_that("build_read_only_awk_cmd drops comment records and trims the rest", {
   OFS = \"\t\"
 }
 /^##/ { next }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   print $0
 }' 'test.txt'"
   )
@@ -169,8 +169,8 @@ test_that("build_read_only_awk_cmd counts only records the comment filter keeps"
   max_lines = 100
 }
 /^##/ { next }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   if (++output_lines <= max_lines) print $0; else exit
 }' 'test.txt'"
   )
@@ -186,7 +186,6 @@ test_that("build_read_only_awk_cmd counts only records the comment filter keeps"
 /^##/ { next }
 !header_skipped { header_skipped = 1; next }
 {
-  gsub(/^#/, \"\", $0)
   if (++output_lines <= max_lines) print $0; else exit
 }' 'test.txt'"
   )
@@ -229,8 +228,8 @@ test_that("build_read_only_awk_cmd escapes a slash in a trim prefix", {
   OFS = \"|\"
 }
 /^<!--/ { next }
+!header_trimmed { sub(/^\\/\\//, \"\"); header_trimmed = 1 }
 {
-  gsub(/^\\/\\//, \"\", $0)
   print $0
 }' 'test.txt'"
   )

@@ -60,7 +60,7 @@ test_that("resolve_read_cmd emits a comment filter", {
   )
 })
 
-test_that("resolve_read_cmd emits a trim substitution", {
+test_that("resolve_read_cmd trims the header's prefix", {
   local_awk()
   finterface <- list(
     gzipped = FALSE,
@@ -75,15 +75,15 @@ test_that("resolve_read_cmd emits a trim substitution", {
   FS = \"\t\"
   OFS = \"\t\"
 }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   print $0
 }' 'test.txt'"
   )
 })
 
 test_that(
-  "resolve_read_cmd emits a comment filter and a trim substitution together",
+  "resolve_read_cmd emits a comment filter and a header trim together",
   {
     local_awk()
     finterface <- list(
@@ -100,8 +100,8 @@ test_that(
   OFS = \"\t\"
 }
 /^##/ { next }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   print $0
 }' 'test.txt'"
     )
@@ -126,8 +126,8 @@ test_that(
   OFS = \"\t\"
 }
 /^##/ { next }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   print $0
 }' <(zcat 'test.txt.gz')"
     )
@@ -175,8 +175,8 @@ test_that("resolve_read_cmd emits the prefixes and the record cap together", {
   max_lines = 50
 }
 /^##/ { next }
+!header_trimmed { sub(/^#/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^#/, \"\", $0)
   if (++output_lines <= max_lines) print $0; else exit
 }' 'test.txt'"
   )
@@ -202,8 +202,8 @@ test_that(
   max_lines = 25
 }
 /^\\/\\// { next }
+!header_trimmed { sub(/^%/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^%/, \"\", $0)
   if (++output_lines <= max_lines) print $0; else exit
 }' <(zcat 'test.txt.gz')"
     )
@@ -228,8 +228,8 @@ test_that(
   OFS = \"|\"
 }
 /\\*\\*/ { next }
+!header_trimmed { sub(/\\*/, \"\"); header_trimmed = 1 }
 {
-  gsub(/\\*/, \"\", $0)
   print $0
 }' 'complex.txt'"
     )
@@ -263,8 +263,8 @@ test_that("resolve_read_cmd emits an empty prefix as an empty regex", {
   OFS = \"\t\"
 }
 // { next }
+!header_trimmed { sub(//, \"\"); header_trimmed = 1 }
 {
-  gsub(//, \"\", $0)
   print $0
 }' 'test.txt'"
   )

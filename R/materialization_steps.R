@@ -305,7 +305,7 @@ emit_derive_step <- function(column, column_info) {
 #' @rdname emit_decode_step
 emit_drop_prefix_step <- function(column) {
   prefix <- escape_extended_regex(column$dropped_prefix) |>
-    escape_awk_regex_delimiter()
+    escape_awk_regex_literal()
   quoted <- isTRUE(column$quoted)
   pattern <- sprintf(if (quoted) '^"%s' else "^%s", prefix)
   replacement <- if (quoted) '"\\""' else '""'

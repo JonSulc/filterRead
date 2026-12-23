@@ -9,15 +9,17 @@ build_read_only_awk_cmd(finterface, nlines = NULL, skip_header = TRUE)
 \arguments{
 \item{finterface}{File interface with sep, comment_prefix, trim_prefix}
 
-\item{nlines}{Optional output line limit}
+\item{nlines}{Optional record cap}
 
-\item{skip_header}{If TRUE, skip the header line (first non-comment line)}
+\item{skip_header}{If TRUE, skip the header (the first non-comment record);
+otherwise, trim its prefix}
 }
 \value{
 Complete awk command string
 }
 \description{
-Creates a complete awk command for reading a file without filtering,
-but with optional line limiting and prefix handling.
+Creates a complete awk command for reading a file without filtering, with
+an optional record cap and comment dropping. A read that keeps the header
+trims its prefix.
 }
 \keyword{internal}

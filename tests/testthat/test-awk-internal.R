@@ -160,7 +160,6 @@ test_that("wrap_main_file_code emits each statement on its own line", {
   # Basic case
   expect_equal(
     wrap_main_file_code(
-      finterface = list(comment_prefix = NULL, trim_prefix = NULL),
       leading_code = NULL,
       branches = data.table::data.table(index = integer()),
       output_code = NULL,
@@ -169,22 +168,9 @@ test_that("wrap_main_file_code emits each statement on its own line", {
     "print $0"
   )
 
-  # With prefix handling
-  expect_equal(
-    wrap_main_file_code(
-      finterface = list(comment_prefix = "^##", trim_prefix = "^#"),
-      leading_code = NULL,
-      branches = data.table::data.table(index = integer()),
-      output_code = NULL,
-      multi_file = FALSE
-    ),
-    "gsub(/^#/, \"\", $0)\nprint $0"
-  )
-
   # With nlines
   expect_equal(
     wrap_main_file_code(
-      finterface = list(comment_prefix = NULL, trim_prefix = NULL),
       leading_code = NULL,
       branches = data.table::data.table(index = integer()),
       output_code = NULL,
@@ -197,7 +183,6 @@ test_that("wrap_main_file_code emits each statement on its own line", {
   # With leading code
   expect_equal(
     wrap_main_file_code(
-      finterface = list(comment_prefix = NULL, trim_prefix = NULL),
       leading_code = 'split($1, encoded1, ":")',
       branches = data.table::data.table(index = integer()),
       output_code = NULL,

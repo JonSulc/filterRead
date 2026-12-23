@@ -117,7 +117,6 @@ compile_awk_cmd <- function(
 
   # Build main processing code (conditions, column transforms, output)
   main_file_code <- wrap_main_file_code(
-    finterface   = finterface,
     leading_code = materialization_awk$leading_code,
     branches     = branches,
     output_code  = materialization_awk$output_code,
@@ -290,11 +289,10 @@ increase_indent <- function(
 
 #' Build awk code for main file processing
 #'
-#' Assembles awk code for processing the main data file: prefix trimming, the
-#' steps run ahead of the `if`, and condition blocks. For a command that reads
-#' several files, wraps the code in a block for the else chain.
+#' Assembles awk code for processing the main data file: the steps run ahead
+#' of the `if`, and condition blocks. For a command that reads several files,
+#' wraps the code in a block for the else chain.
 #'
-#' @param finterface File interface with trim_prefix, etc.
 #' @param leading_code The awk of the materialization steps run ahead of
 #'   the `if`
 #' @param branches data.table with condition info per block
@@ -307,7 +305,6 @@ increase_indent <- function(
 #' @return Awk code string for main file processing
 #' @keywords internal
 wrap_main_file_code <- function(
-  finterface,
   leading_code,
   branches,
   output_code,
@@ -341,16 +338,12 @@ wrap_main_file_code <- function(
       paste(collapse = "\nelse ")
   }
 
-  # Add trim prefix processing (remove line prefixes like "chr")
-  trim_prefix_code <- build_trim_prefix_code(finterface$trim_prefix)
-
   # For multi-file processing, skip header using FNR == 1 (resets per file)
   header_skip_code <- if (skip_header) "if (FNR == 1) next" else NULL
 
-  # Combine: header skip -> prefix trim -> leading steps -> condition blocks
+  # Combine: header skip -> leading steps -> condition blocks
   full_code <- c(
     header_skip_code,
-    trim_prefix_code,
     leading_code,
     condition_block
   ) |>
@@ -405,21 +398,23 @@ wrap_full_code_block <- function(
 # These functions generate individual awk code fragments for specific tasks.
 # They have no dependencies on other awk.R functions.
 
-#' Escape the delimiter of an awk regex literal
+#' Escape a pattern for an awk regex literal
 #'
 #' Awk regexes are extended regular expressions, so `pattern` reaches awk with
-#' its metacharacters intact. Only `/`, which closes an awk regex literal, is
-#' escaped.
+#' its metacharacters intact. `/`, which closes an awk regex literal, is
+#' escaped, and `'`, which closes the shell's quoting of the program, is
+#' written as its octal escape, `\\047`.
 #'
 #' @param pattern Extended regex to escape
 #' @return Pattern safe to place between the `/` of an awk regex literal, or
 #'   NULL if input is NULL
 #' @keywords internal
-escape_awk_regex_delimiter <- function(pattern) {
+escape_awk_regex_literal <- function(pattern) {
   if (is.null(pattern)) {
     return(NULL)
   }
-  gsub("/", "\\/", pattern, fixed = TRUE)
+  gsub("/", "\\/", pattern, fixed = TRUE) |>
+    gsub("'", "\\047", x = _, fixed = TRUE)
 }
 
 #' Build shell command to read file (cat or zcat)
@@ -445,7 +440,7 @@ build_comment_filter_pattern <- function(comment_prefix) {
   if (is.null(comment_prefix)) {
     return(NULL)
   }
-  escaped_prefix <- escape_awk_regex_delimiter(comment_prefix)
+  escaped_prefix <- escape_awk_regex_literal(comment_prefix)
   sprintf("/%s/ { next }", escaped_prefix)
 }
 
@@ -461,18 +456,23 @@ build_header_skip_pattern <- function() {
   "!header_skipped { header_skipped = 1; next }"
 }
 
-#' Build awk code to remove line prefix
+#' Build awk pattern to trim the header's prefix
 #'
-#' @param trim_prefix Anchored extended regex matching the prefix to remove
-#'   from each line
-#' @return Awk gsub() call to remove prefix, or NULL if no prefix
+#' Removes the prefix from the first non-comment record, the header, and
+#' leaves every later record as it is. The pattern must be placed after the
+#' comment filtering pattern.
+#'
+#' @param trim_prefix Anchored extended regex matching the header's prefix
+#' @return Awk pattern that trims the header's prefix, or NULL if no prefix
 #' @keywords internal
-build_trim_prefix_code <- function(trim_prefix) {
+build_header_trim_pattern <- function(trim_prefix) {
   if (is.null(trim_prefix)) {
     return(NULL)
   }
-  escaped_prefix <- escape_awk_regex_delimiter(trim_prefix)
-  sprintf('gsub(/%s/, "", $0)', escaped_prefix)
+  sprintf(
+    '!header_trimmed { sub(/%s/, ""); header_trimmed = 1 }',
+    escape_awk_regex_literal(trim_prefix)
+  )
 }
 
 #' Build awk code for line limit enforcement
@@ -549,12 +549,14 @@ build_awk_begin_block <- function(
 
 #' Build the awk command for a read that filters nothing
 #'
-#' Creates a complete awk command for reading a file without filtering,
-#' but with optional line limiting and prefix handling.
+#' Creates a complete awk command for reading a file without filtering, with
+#' an optional record cap and comment dropping. A read that keeps the header
+#' trims its prefix.
 #'
 #' @param finterface File interface with sep, comment_prefix, trim_prefix
-#' @param nlines Optional output line limit
-#' @param skip_header If TRUE, skip the header line (first non-comment line)
+#' @param nlines Optional record cap
+#' @param skip_header If TRUE, skip the header (the first non-comment record);
+#'   otherwise, trim its prefix
 #'
 #' @return Complete awk command string
 #' @keywords internal
@@ -570,22 +572,13 @@ build_read_only_awk_cmd <- function(
       skip_header = skip_header
     ),
     build_comment_filter_pattern(finterface$comment_prefix),
-    if (skip_header) build_header_skip_pattern()
+    if (skip_header) {
+      build_header_skip_pattern()
+    } else {
+      build_header_trim_pattern(finterface$trim_prefix)
+    },
+    sprintf("{\n  %s\n}", build_line_limit_code(nlines) %||% "print $0")
   )
-
-  # Build main block content
-  main_block_parts <- c(
-    build_trim_prefix_code(finterface$trim_prefix),
-    build_line_limit_code(nlines) %||% "print $0"
-  )
-
-  if (length(main_block_parts) > 0) {
-    main_block <- sprintf(
-      "{\n  %s\n}",
-      paste(main_block_parts, collapse = "\n  ")
-    )
-    parts <- c(parts, main_block)
-  }
 
   sprintf(
     "%s '%s' %s",

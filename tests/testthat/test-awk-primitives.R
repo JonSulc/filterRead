@@ -32,83 +32,42 @@ test_that("build_comment_filter_pattern creates correct pattern", {
   expect_equal(result, "/^##/ { next }")
 })
 
-test_that("build_comment_filter_pattern handles special characters", {
-  result <- build_comment_filter_pattern("\\*\\*")
-  expect_equal(result, "/\\*\\*/ { next }")
+test_that("build_comment_filter_pattern escapes only slashes and apostrophes", {
+  expect_equal(build_comment_filter_pattern("^//"), "/^\\/\\// { next }")
+  expect_equal(build_comment_filter_pattern("^'"), "/^\\047/ { next }")
+  expect_equal(build_comment_filter_pattern("^\\*"), "/^\\*/ { next }")
+  expect_equal(build_comment_filter_pattern("^[test]"), "/^[test]/ { next }")
 })
 
-test_that("build_comment_filter_pattern escapes forward slashes", {
-  result <- build_comment_filter_pattern("^//")
-  expect_equal(result, "/^\\/\\// { next }")
-})
-
-test_that("build_comment_filter_pattern keeps a bracket expression", {
-  result <- build_comment_filter_pattern("^[test]")
-  expect_equal(result, "/^[test]/ { next }")
-})
-
-test_that("build_comment_filter_pattern handles complex patterns", {
-  result <- build_comment_filter_pattern("^<!--")
-  expect_equal(result, "/^<!--/ { next }")
-})
-
-test_that("build_trim_prefix_code returns NULL for NULL input", {
-  result <- build_trim_prefix_code(NULL)
+test_that("build_header_trim_pattern returns NULL for NULL input", {
+  result <- build_header_trim_pattern(NULL)
   expect_null(result)
 })
 
-test_that("build_trim_prefix_code creates correct gsub command", {
-  result <- build_trim_prefix_code("^#")
-  expect_equal(result, 'gsub(/^#/, "", $0)')
-})
-
-test_that("build_trim_prefix_code handles special regex characters", {
-  result <- build_trim_prefix_code("\\*")
-  expect_equal(result, 'gsub(/\\*/, "", $0)')
-})
-
-test_that("build_trim_prefix_code escapes forward slashes", {
-  result <- build_trim_prefix_code("^//")
-  expect_equal(result, 'gsub(/^\\/\\//, "", $0)')
-})
-
-test_that("build_trim_prefix_code keeps a bracket expression", {
-  result <- build_trim_prefix_code("^[prefix]")
-  expect_equal(result, 'gsub(/^[prefix]/, "", $0)')
-})
-
-test_that("build_trim_prefix_code keeps an escaped backslash", {
+test_that("build_header_trim_pattern trims the prefix from the header alone", {
+  result <- build_header_trim_pattern("^#")
   expect_equal(
-    build_trim_prefix_code("^\\\\"),
-    'gsub(/^\\\\/, "", $0)'
+    result,
+    '!header_trimmed { sub(/^#/, ""); header_trimmed = 1 }'
   )
 })
 
-test_that("build_comment_filter_pattern keeps an escaped metacharacter", {
+test_that("build_header_trim_pattern escapes only slashes and apostrophes", {
   expect_equal(
-    build_comment_filter_pattern("^\\{"),
-    "/^\\{/ { next }"
+    build_header_trim_pattern("^//"),
+    '!header_trimmed { sub(/^\\/\\//, ""); header_trimmed = 1 }'
   )
-})
-
-test_that("build_comment_filter_pattern escapes the regex delimiter", {
   expect_equal(
-    build_comment_filter_pattern("^\\{/"),
-    "/^\\{\\// { next }"
+    build_header_trim_pattern("^'"),
+    '!header_trimmed { sub(/^\\047/, ""); header_trimmed = 1 }'
   )
-})
-
-test_that("build_trim_prefix_code keeps an escaped metacharacter", {
   expect_equal(
-    build_trim_prefix_code("^\\{"),
-    'gsub(/^\\{/, "", $0)'
+    build_header_trim_pattern("^\\*"),
+    '!header_trimmed { sub(/^\\*/, ""); header_trimmed = 1 }'
   )
-})
-
-test_that("build_trim_prefix_code escapes the regex delimiter", {
   expect_equal(
-    build_trim_prefix_code("^\\{/"),
-    'gsub(/^\\{\\//, "", $0)'
+    build_header_trim_pattern("^[prefix]"),
+    '!header_trimmed { sub(/^[prefix]/, ""); header_trimmed = 1 }'
   )
 })
 

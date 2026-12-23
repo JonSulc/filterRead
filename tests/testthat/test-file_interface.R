@@ -891,10 +891,7 @@ test_that("A header starting with a regex metacharacter is read", {
   expect_equal(nrow(read_file_interface(finterface)), 1L)
 })
 
-test_that("A header starting with an apostrophe is detected", {
-  # Covers prefix detection only. Building a file_interface on this file
-  # fails further down: the read-only awk program is wrapped in single quotes
-  # for the shell, which an apostrophe in the trim prefix closes early.
+test_that("A header starting with an apostrophe is read", {
   writeLines(
     c(
       "'chr,pos,ref",
@@ -903,19 +900,11 @@ test_that("A header starting with an apostrophe is detected", {
     "apostrophe_header.csv"
   )
   withr::defer(file.remove("apostrophe_header.csv"))
-  finterface <- structure(
-    list(filename = "apostrophe_header.csv", gzipped = FALSE),
-    class = c("file_interface", "character")
-  )
+  finterface <- new_file_interface("apostrophe_header.csv", build = "b38")
 
-  expect_equal(
-    read_leading_lines(finterface, nlines = 2L, skip_pattern = "^'"),
-    "1,100,A"
-  )
-  expect_equal(
-    detect_line_prefixes(finterface),
-    list(comment = NULL, trim = "^'")
-  )
+  expect_equal(finterface$trim_prefix, "^'")
+  expect_equal(column_names(finterface), c("chr", "pos", "ref"))
+  expect_equal(nrow(read_file_interface(finterface)), 1L)
 })
 
 test_that("A metacharacter header's prefix is stripped from the names", {
@@ -932,6 +921,43 @@ test_that("A metacharacter header's prefix is stripped from the names", {
 
   expect_equal(column_names(finterface), c("chr", "pos", "ref"))
   expect_equal(nrow(read_file_interface(finterface)), 2L)
+})
+
+test_that("A separator inside a header's prefix is trimmed with it", {
+  writeLines(
+    c(
+      "#\tchr\tpos\tref",
+      "1\t100\tA"
+    ),
+    "separator_in_prefix.tsv"
+  )
+  withr::defer(file.remove("separator_in_prefix.tsv"))
+  finterface <- new_file_interface("separator_in_prefix.tsv", build = "b38")
+
+  expect_equal(column_names(finterface), c("chr", "pos", "ref"))
+})
+
+test_that("A header's prefix is trimmed from a quoted first name", {
+  writeLines(
+    c(
+      '#"chr"\tpos\tref',
+      "1\t100\tA"
+    ),
+    "quoted_first_name.tsv"
+  )
+  withr::defer(file.remove("quoted_first_name.tsv"))
+  finterface <- new_file_interface("quoted_first_name.tsv", build = "b38")
+
+  expect_equal(column_names(finterface), c("chr", "pos", "ref"))
+})
+
+test_that("A header's prefix is trimmed after a byte order mark", {
+  c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("#chr\tpos\tref\n1\t100\tA\n")) |>
+    writeBin("byte_order_mark.tsv")
+  withr::defer(file.remove("byte_order_mark.tsv"))
+  finterface <- new_file_interface("byte_order_mark.tsv", build = "b38")
+
+  expect_equal(column_names(finterface), c("chr", "pos", "ref"))
 })
 
 test_that("A single comma-rich data record reads with the detected separator", {

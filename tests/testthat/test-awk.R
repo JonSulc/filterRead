@@ -41,8 +41,8 @@ test_that("compile_awk_cmd applies both prefixes under a record cap", {
   max_lines = 100
 }
 /^\\/\\// { next }
+!header_trimmed { sub(/^%/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^%/, \"\", $0)
   if (++output_lines <= max_lines) print $0; else exit
 }' 'data.csv'"
   )
@@ -64,8 +64,8 @@ test_that("compile_awk_cmd treats an empty nlines as no record cap", {
   OFS = \",\"
 }
 /^\\/\\// { next }
+!header_trimmed { sub(/^%/, \"\"); header_trimmed = 1 }
 {
-  gsub(/^%/, \"\", $0)
   print $0
 }' 'data.csv'"
   )
