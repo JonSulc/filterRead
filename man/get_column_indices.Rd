@@ -11,12 +11,10 @@ get_column_indices(finterface)
 }
 \value{
 Named list where names are column names (chr, pos, pval, etc.)
-  and values are awk column refs ($1, $2, etc.). For RSID files, includes
-  `or_filter_condition` pointing to `or_filter_condition_rsid`.
+  and values are awk column refs ($1, $2, etc.).
 }
 \description{
 Extracts column name to awk reference mapping from file interface, creating
 an environment-like structure for evaluating R filter expressions as awk.
-For RSID-indexed files, also adds special `or_filter_condition` function.
 }
 \keyword{internal}

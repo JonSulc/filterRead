@@ -473,19 +473,6 @@ get_tabix_process_substitution <- function(
     paste(regions, collapse = " ")
   )
 }
-#' Combine RSID filter conditions with OR
-#'
-#' @param fcondition1 First filter condition
-#' @param fcondition2 Second filter condition
-#' @return Combined condition list
-#' @keywords internal
-or_filter_condition_rsid <- function(
-  fcondition1,
-  fcondition2
-) {
-  list(condition = unname(c(fcondition1, fcondition2)))
-}
-
 #' Wrap condition in parentheses
 #'
 #' Adds parentheses around a condition for correct operator precedence.

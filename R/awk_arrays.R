@@ -55,29 +55,19 @@ setup_variable_array <- function(
 #'
 #' Extracts column name to awk reference mapping from file interface, creating
 #' an environment-like structure for evaluating R filter expressions as awk.
-#' For RSID-indexed files, also adds special `or_filter_condition` function.
 #'
 #' @param finterface A file_interface object with column_info
 #'
 #' @return Named list where names are column names (chr, pos, pval, etc.)
-#'   and values are awk column refs ($1, $2, etc.). For RSID files, includes
-#'   `or_filter_condition` pointing to `or_filter_condition_rsid`.
+#'   and values are awk column refs ($1, $2, etc.).
 #' @keywords internal
 get_column_indices <- function(
   finterface
 ) {
   # Build list: list(chr = "$1", pos = "$2", pval = "$5", ...)
-  column_indices <- finterface$column_info[
-    !sapply(name, is.na),
+  finterface$column_info[
+    !is.na(name),
     setNames(awk_reference, name)
   ] |>
     as.list()
-  # RSID-indexed files need special OR handling for region set queries
-  if (needs_rsid_matching(finterface)) {
-    column_indices <- c(
-      column_indices,
-      list(or_filter_condition = or_filter_condition_rsid)
-    )
-  }
-  column_indices
 }
