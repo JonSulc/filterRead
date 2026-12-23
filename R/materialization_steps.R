@@ -342,3 +342,77 @@ emit_append_step <- function(column, column_info) {
     column$awk_reference
   )
 }
+
+#' Emit the awk of a file's materialization steps
+#'
+#' Each test calls the steps that materialize the columns it reads, so a step
+#' runs only on the records that reach such a test. A step a condition calls
+#' is emitted as a memoized function, so a record runs it at most once however
+#' many tests call it. Once a record passes, the output code runs every step
+#' in order: a call for a step emitted as a function, its statements
+#' otherwise.
+#'
+#' @param column_info The column table, or NULL where the file's columns are
+#'   not yet detected.
+#' @param steps The materialization steps of `column_info`.
+#' @param called_step_names The names of the steps a condition calls.
+#'
+#' @return A list with:
+#'   - `functions`: the awk definition of each called step;
+#'   - `output_code`: the awk of each step, in order.
+#'   Both are empty where the columns have no materialization steps.
+#' @keywords internal
+emit_materialization_steps <- function(
+  column_info,
+  steps = resolve_materialization_steps(column_info),
+  called_step_names = NULL
+) {
+  if (is.null(column_info)) {
+    return(list(functions = character(), output_code = character()))
+  }
+  statements <- vapply(
+    seq_len(nrow(steps)),
+    \(i) emit_step(steps[i], column_info),
+    character(1)
+  )
+  is_called <- steps$step_name %in% called_step_names
+  list(
+    functions = emit_memoized_step(
+      steps$step_name[is_called],
+      statements[is_called]
+    ),
+    output_code = data.table::fifelse(
+      is_called,
+      paste0(steps$step_name, "()"),
+      statements
+    )
+  )
+}
+
+#' Emit a materialization step as a memoized awk function
+#'
+#' The function records the record number it last ran on in a variable named
+#' for the step, suffixed with `_last_nr`, and returns at once on a record it
+#' has run on. `NR` counts the records of every input file, so the memo holds
+#' across the files a program reads. The function returns 1, so a test calls
+#' it ahead of its own comparison with `&&`.
+#'
+#' @param step_names The steps' names.
+#' @param statements The steps' awk statements.
+#'
+#' @return One awk function definition per step.
+#' @keywords internal
+emit_memoized_step <- function(step_names, statements) {
+  sprintf(
+    "function %s() {
+  if (%s_last_nr == NR) return 1
+  %s_last_nr = NR
+  %s
+  return 1
+}",
+    step_names,
+    step_names,
+    step_names,
+    increase_indent(statements)
+  )
+}

@@ -121,3 +121,31 @@ test_that("select_steps_for returns the steps a column needs, in order", {
     "decode_encoded1"
   )
 })
+
+test_that("a step a condition calls is emitted as a memoized function", {
+  finterface <- local_file_interface(
+    dt = make_decoded_chr_stats(),
+    build = "b38"
+  )
+  expect_equal(
+    emit_materialization_steps(
+      finterface$column_info,
+      called_step_names = "decode_encoded1"
+    ),
+    list(
+      functions = 'function decode_encoded1() {
+  if (decode_encoded1_last_nr == NR) return 1
+  decode_encoded1_last_nr = NR
+  split($1, encoded1, ":")
+  return 1
+}',
+      output_code = c(
+        "decode_encoded1()",
+        "$2 = toupper($2)",
+        "$3 = toupper($3)",
+        'sub(/^chr/, "", encoded1[1])',
+        "$1 = $1 OFS encoded1[1] OFS encoded1[2]"
+      )
+    )
+  )
+})
