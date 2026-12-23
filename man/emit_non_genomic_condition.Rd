@@ -7,7 +7,7 @@
 emit_non_genomic_condition(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface),
+  column_references = map_columns_to_awk(finterface),
   steps = resolve_materialization_steps(finterface$column_info),
   leading_test = NULL
 )
@@ -17,7 +17,7 @@ emit_non_genomic_condition(
 
 \item{finterface}{File interface for column mappings}
 
-\item{column_indices}{Named list mapping column names to awk refs}
+\item{column_references}{Named list mapping column names to awk refs}
 
 \item{steps}{The materialization steps of the file's columns}
 

@@ -47,9 +47,7 @@ setup_variable_array <- function(
     paste(as_block(sprintf("%s[$0] = 1\nnext", variable_handle)))
 }
 
-# =============================================================================
-# Column Index Mapping
-# =============================================================================
+# Column references ----
 
 #' Create named list mapping column names to awk column references
 #'
@@ -61,7 +59,7 @@ setup_variable_array <- function(
 #' @return Named list where names are column names (chr, pos, pval, etc.)
 #'   and values are awk column refs ($1, $2, etc.).
 #' @keywords internal
-get_column_indices <- function(
+map_columns_to_awk <- function(
   finterface
 ) {
   # Build list: list(chr = "$1", pos = "$2", pval = "$5", ...)

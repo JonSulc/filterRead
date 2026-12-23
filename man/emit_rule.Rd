@@ -4,12 +4,12 @@
 \alias{emit_rule}
 \title{Convert one rule to an awk condition}
 \usage{
-emit_rule(rule, column_indices, finterface)
+emit_rule(rule, column_references, finterface)
 }
 \arguments{
 \item{rule}{List with chr, start, end (chr and end possibly NA)}
 
-\item{column_indices}{Named list with chr and pos column refs}
+\item{column_references}{Named list with chr and pos column refs}
 
 \item{finterface}{File interface the chromosome is spelled against}
 }

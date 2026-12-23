@@ -12,7 +12,7 @@
 #'
 #' @param fcondition A filter_condition object (call-like structure)
 #' @param finterface File interface for column mappings
-#' @param column_indices Named list mapping column names to awk refs
+#' @param column_references Named list mapping column names to awk refs
 #' @param steps The materialization steps of the file's columns
 #' @param leading_test An environment recording the steps of the first test
 #'   the program runs, or NULL; see `materialize_ahead_of_test()`.
@@ -27,7 +27,7 @@
 emit_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface),
+  column_references = map_columns_to_awk(finterface),
   steps = resolve_materialization_steps(finterface$column_info),
   leading_test = NULL
 ) {
@@ -38,7 +38,7 @@ emit_condition <- function(
   if (is_and_block) {
     awk_conditions <- emit_non_genomic_condition(
       fcondition,
-      column_indices = column_indices,
+      column_references = column_references,
       steps = steps,
       leading_test = leading_test
     )
@@ -49,7 +49,7 @@ emit_condition <- function(
       lapply(
         fcondition[-1],
         emit_condition,
-        column_indices = column_indices,
+        column_references = column_references,
         steps = steps,
         leading_test = leading_test
       )
@@ -58,7 +58,7 @@ emit_condition <- function(
   regions_condition <- emit_genomic_constraint(
     fcondition,
     finterface = finterface,
-    column_indices = column_indices,
+    column_references = column_references,
     steps = steps,
     leading_test = leading_test
   )
@@ -85,7 +85,7 @@ emit_condition <- function(
 #'
 #' @param fcondition A filter_condition object (excluding genomic parts)
 #' @param finterface File interface for column mappings
-#' @param column_indices Named list mapping column names to awk refs
+#' @param column_references Named list mapping column names to awk refs
 #' @param steps The materialization steps of the file's columns
 #' @param leading_test An environment recording the steps of the first test
 #'   the program runs, or NULL; see `materialize_ahead_of_test()`.
@@ -96,7 +96,7 @@ emit_condition <- function(
 emit_non_genomic_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface),
+  column_references = map_columns_to_awk(finterface),
   steps = resolve_materialization_steps(finterface$column_info),
   leading_test = NULL
 ) {
@@ -113,7 +113,7 @@ emit_non_genomic_condition <- function(
         fcondition[-1],
         emit_non_genomic_condition,
         finterface = finterface,
-        column_indices = column_indices,
+        column_references = column_references,
         steps = steps,
         leading_test = leading_test
       )
@@ -121,14 +121,14 @@ emit_non_genomic_condition <- function(
   }
   fcondition <- post_process(fcondition, finterface)
   tested_columns <- c(
-    intersect(all.vars(rlang::get_expr(fcondition)), names(column_indices)),
+    intersect(all.vars(rlang::get_expr(fcondition)), names(column_references)),
     attr(fcondition, "declared_columns")
   )
   # quo_squash() drops the captured environment so that the unexported
   # constructors resolve here; every value in the test is already a literal.
   rlang::eval_tidy(
     rlang::quo_squash(fcondition),
-    data = column_indices,
+    data = column_references,
     env = asNamespace("filterRead")
   ) |>
     materialize_ahead_of_test(tested_columns, steps, leading_test)
@@ -193,7 +193,7 @@ materialize_ahead_of_test <- function(
 #' @param fcondition A filter_condition carrying the genomic constraint to
 #'   translate
 #' @param finterface File interface (used to check RSID matching)
-#' @param column_indices Named list with chr and pos column refs
+#' @param column_references Named list with chr and pos column refs
 #' @param steps The materialization steps of the file's columns
 #' @param leading_test An environment recording the steps of the first test
 #'   the program runs, or NULL; see `materialize_ahead_of_test()`.
@@ -207,7 +207,7 @@ materialize_ahead_of_test <- function(
 emit_genomic_constraint <- function(
   fcondition,
   finterface,
-  column_indices,
+  column_references,
   steps,
   leading_test = NULL
 ) {
@@ -229,7 +229,7 @@ emit_genomic_constraint <- function(
     ,
     emit_rule(
       .(chr = chr, start = start, end = end),
-      column_indices,
+      column_references,
       finterface
     ),
     by = .I # Could be improved if vectorized
@@ -263,7 +263,7 @@ emit_genomic_constraint <- function(
 #' them restricts anything, so there is nothing for awk to test.
 #'
 #' @param rule List with chr, start, end (chr and end possibly NA)
-#' @param column_indices Named list with chr and pos column refs
+#' @param column_references Named list with chr and pos column refs
 #' @param finterface File interface the chromosome is spelled against
 #'
 #' @return Character string like
@@ -271,21 +271,21 @@ emit_genomic_constraint <- function(
 #' @keywords internal
 emit_rule <- function(
   rule,
-  column_indices,
+  column_references,
   finterface
 ) {
   all_fc <- c(
     if (!is.na(rule$chr)) {
       eq_filter_condition(
-        column_indices$chr,
+        column_references$chr,
         resolve_post_processing(rule$chr, "chr", finterface)
       )
     },
     if (1L < rule$start) {
-      lte_filter_condition(rule$start, column_indices$pos)
+      lte_filter_condition(rule$start, column_references$pos)
     },
     if (!is.na(rule$end)) {
-      lte_filter_condition(column_indices$pos, rule$end)
+      lte_filter_condition(column_references$pos, rule$end)
     }
   )
   if (is.null(all_fc)) {

@@ -7,7 +7,7 @@
 emit_genomic_constraint(
   fcondition,
   finterface,
-  column_indices,
+  column_references,
   steps,
   leading_test = NULL
 )
@@ -18,7 +18,7 @@ translate}
 
 \item{finterface}{File interface (used to check RSID matching)}
 
-\item{column_indices}{Named list with chr and pos column refs}
+\item{column_references}{Named list with chr and pos column refs}
 
 \item{steps}{The materialization steps of the file's columns}
 
