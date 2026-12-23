@@ -8,7 +8,8 @@ emit_condition(
   fcondition,
   finterface = get_file_interface(fcondition),
   column_indices = get_column_indices(finterface),
-  steps = resolve_materialization_steps(finterface$column_info)
+  steps = resolve_materialization_steps(finterface$column_info),
+  leading_test = NULL
 )
 }
 \arguments{
@@ -19,6 +20,9 @@ emit_condition(
 \item{column_indices}{Named list mapping column names to awk refs}
 
 \item{steps}{The materialization steps of the file's columns}
+
+\item{leading_test}{An environment recording the steps of the first test
+the program runs, or NULL; see `materialize_ahead_of_test()`.}
 }
 \value{
 List with components:

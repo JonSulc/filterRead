@@ -1529,10 +1529,7 @@ test_that("a parenthesized chromosome or position test filters the read", {
   expect_read_matches_r(
     finterface,
     quote(ref == "A" & (pos <= 200 | 400 <= pos)),
-    expected_awk_condition = paste0(
-      '(uppercase_ref() && ($3 == "A")) && ',
-      '($2 <= 200 || 400 <= $2)'
-    )
+    expected_awk_condition = '$3 == "A" && ($2 <= 200 || 400 <= $2)'
   )
   expect_read_matches_r(
     finterface,
@@ -1602,17 +1599,15 @@ test_that("a genomic constraint beside a parenthesized OR filters the read", {
   expect_read_matches_r(
     finterface,
     quote(pos <= 200 & (ref == "A" | alt == "G")),
-    expected_awk_condition = paste0(
-      '(((uppercase_ref() && ($3 == "A")) || ',
-      '(uppercase_alt() && ($4 == "G")))) && $2 <= 200'
-    )
+    expected_awk_condition =
+      '(($3 == "A" || (uppercase_alt() && ($4 == "G")))) && $2 <= 200'
   )
   expect_read_matches_r(
     finterface,
     quote(chr == "1" & (ref == "A" | alt == "G")),
     expected_awk_condition = paste0(
-      '(((uppercase_ref() && ($3 == "A")) || ',
-      '(uppercase_alt() && ($4 == "G")))) && ($1 == "1" || $1 == "chr1")'
+      '(($3 == "A" || (uppercase_alt() && ($4 == "G")))) && ',
+      '($1 == "1" || $1 == "chr1")'
     )
   )
 })
@@ -1627,9 +1622,8 @@ test_that("a region_set beside a parenthesized OR filters the read", {
   expect_match(
     finterface[regions & (ref == "A" | alt == "G"), return_only_cmd = TRUE],
     paste0(
-      'if ((((uppercase_ref() && ($3 == "A")) || ',
-      '(uppercase_alt() && ($4 == "G")))) && ($1 == "1" || $1 == "chr1") && ',
-      '$2 <= 250) {'
+      'if ((($3 == "A" || (uppercase_alt() && ($4 == "G")))) && ',
+      '($1 == "1" || $1 == "chr1") && $2 <= 250) {'
     ),
     fixed = TRUE
   )
@@ -1647,8 +1641,7 @@ test_that("a repeated constraint is emitted once, not at every node", {
         (chr == "1" & (pval < 0.5 | alt == "T"))
     ),
     expected_awk_condition = paste0(
-      '((((uppercase_ref() && ($3 == "A")) || ',
-      '(uppercase_alt() && ($4 == "G")))) && ',
+      '((($3 == "A" || (uppercase_alt() && ($4 == "G")))) && ',
       '(($5 < 0.5 || (uppercase_alt() && ($4 == "T"))))) && ',
       '($1 == "1" || $1 == "chr1")'
     )
@@ -1668,8 +1661,7 @@ test_that("a repeated region_set is emitted once", {
       return_only_cmd = TRUE
     ],
     paste0(
-      'if ((((uppercase_ref() && ($3 == "A")) || ',
-      '(uppercase_alt() && ($4 == "G"))) && ',
+      'if ((($3 == "A" || (uppercase_alt() && ($4 == "G"))) && ',
       '($5 < 0.5 || (uppercase_alt() && ($4 == "T")))) && ',
       '(($1 == "1" || $1 == "chr1") && $2 <= 250 || ',
       '($1 == "2" || $1 == "chr2") && $2 <= 250)) {'

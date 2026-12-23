@@ -9,7 +9,8 @@ fcondition_and_rsid_to_awk(
   rsid_reference = get_file_interface(fcondition)$column_info["rsid", awk_reference, on =
     "name"],
   index = 0,
-  steps = resolve_materialization_steps(get_file_interface(fcondition)$column_info)
+  steps = resolve_materialization_steps(get_file_interface(fcondition)$column_info),
+  leading_test = NULL
 )
 }
 \arguments{
@@ -20,6 +21,10 @@ fcondition_and_rsid_to_awk(
 \item{index}{Counter for multiple branches (for unique array names)}
 
 \item{steps}{The materialization steps of the file's columns}
+
+\item{leading_test}{An environment recording the steps of the first test
+the program runs, or NULL; see `materialize_ahead_of_test()`. Passed on
+only where the condition is the program's only test.}
 }
 \value{
 A named list of two `data.table`s whose row counts are independent,

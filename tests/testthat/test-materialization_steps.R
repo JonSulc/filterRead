@@ -139,6 +139,7 @@ test_that("a step a condition calls is emitted as a memoized function", {
   split($1, encoded1, ":")
   return 1
 }',
+      leading_code = character(),
       output_code = c(
         "decode_encoded1()",
         "$2 = toupper($2)",

@@ -117,12 +117,13 @@ compile_awk_cmd <- function(
 
   # Build main processing code (conditions, column transforms, output)
   main_file_code <- wrap_main_file_code(
-    finterface  = finterface,
-    branches    = branches,
-    output_code = materialization_awk$output_code,
-    nlines      = nlines,
-    skip_header = skip_header && is_multi_file,
-    multi_file  = is_multi_file
+    finterface   = finterface,
+    leading_code = materialization_awk$leading_code,
+    branches     = branches,
+    output_code  = materialization_awk$output_code,
+    nlines       = nlines,
+    skip_header  = skip_header && is_multi_file,
+    multi_file   = is_multi_file
   )
 
   # Wrap with RSID loading blocks if needed
@@ -289,11 +290,13 @@ increase_indent <- function(
 
 #' Build awk code for main file processing
 #'
-#' Assembles awk code for processing the main data file: prefix trimming and
-#' condition blocks. For a command that reads several files, wraps the code
-#' in a block for the else chain.
+#' Assembles awk code for processing the main data file: prefix trimming, the
+#' steps run ahead of the `if`, and condition blocks. For a command that reads
+#' several files, wraps the code in a block for the else chain.
 #'
 #' @param finterface File interface with trim_prefix, etc.
+#' @param leading_code The awk of the materialization steps run ahead of
+#'   the `if`
 #' @param branches data.table with condition info per block
 #' @param output_code The awk of the materialization steps, run once the record
 #'   passes
@@ -305,6 +308,7 @@ increase_indent <- function(
 #' @keywords internal
 wrap_main_file_code <- function(
   finterface,
+  leading_code,
   branches,
   output_code,
   nlines = NULL,
@@ -343,8 +347,13 @@ wrap_main_file_code <- function(
   # For multi-file processing, skip header using FNR == 1 (resets per file)
   header_skip_code <- if (skip_header) "if (FNR == 1) next" else NULL
 
-  # Combine: header skip -> prefix trim -> condition blocks
-  full_code <- c(header_skip_code, trim_prefix_code, condition_block) |>
+  # Combine: header skip -> prefix trim -> leading steps -> condition blocks
+  full_code <- c(
+    header_skip_code,
+    trim_prefix_code,
+    leading_code,
+    condition_block
+  ) |>
     paste(collapse = "\n")
 
   # Wrap in block if multi-file processing (for else chain with RSID blocks)

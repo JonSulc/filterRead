@@ -518,6 +518,9 @@ array_loads_from_awk_conditions <- function(awk_conditions) {
 #' @param rsid_reference Awk column ref for RSID column (e.g., "$3")
 #' @param index Counter for multiple branches (for unique array names)
 #' @param steps The materialization steps of the file's columns
+#' @param leading_test An environment recording the steps of the first test
+#'   the program runs, or NULL; see `materialize_ahead_of_test()`. Passed on
+#'   only where the condition is the program's only test.
 #'
 #' @return A named list of two `data.table`s whose row counts are independent,
 #'   and the steps the branches call:
@@ -543,7 +546,8 @@ fcondition_and_rsid_to_awk <- function(
   index = 0,
   steps = resolve_materialization_steps(
     get_file_interface(fcondition)$column_info
-  )
+  ),
+  leading_test = NULL
 ) {
   # RSID indexing pays only when the positions discriminate. A constraint
   # matching nothing takes the standard path, where the renderer emits the awk
@@ -556,10 +560,13 @@ fcondition_and_rsid_to_awk <- function(
   if (!rsid_indexed
     || positions_match_everything
     || positions_match_nothing) {
+    # This condition is the program's only test, so its first test is the
+    # first the program runs.
     awk_conditions <- emit_condition(
       fcondition,
       finterface = get_file_interface(fcondition),
-      steps = steps
+      steps = steps,
+      leading_test = leading_test
     )
     return(list(
       branches = data.table::data.table(condition = awk_conditions$condition),
@@ -571,6 +578,8 @@ fcondition_and_rsid_to_awk <- function(
   # Recursive case: handle OR of multiple branches
   if (!has_single_genomic_scope(fcondition)) {
     stopifnot(fcondition[[1]] == as.symbol("or_filter_condition"))
+    # Each operand becomes a branch of the program, so neither condition is
+    # its only test, and neither passes on leading_test.
     left <- fcondition_and_rsid_to_awk(
       fcondition[[2]],
       rsid_reference,
@@ -594,6 +603,8 @@ fcondition_and_rsid_to_awk <- function(
   # 1. Query dbSNP via tabix for RSIDs in the region
   # 2. Generate awk code to load RSIDs into array
   # 3. Generate condition to filter by RSID membership
+  # Only records that pass the RSID membership test reach this condition, so
+  # every step its tests read stays a call, with no leading_test.
   awk_conditions <- emit_condition(
     fcondition,
     finterface = get_file_interface(fcondition),

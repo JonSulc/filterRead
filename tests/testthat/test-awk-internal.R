@@ -161,6 +161,7 @@ test_that("wrap_main_file_code emits each statement on its own line", {
   expect_equal(
     wrap_main_file_code(
       finterface = list(comment_prefix = NULL, trim_prefix = NULL),
+      leading_code = NULL,
       branches = data.table::data.table(index = integer()),
       output_code = NULL,
       multi_file = FALSE
@@ -172,6 +173,7 @@ test_that("wrap_main_file_code emits each statement on its own line", {
   expect_equal(
     wrap_main_file_code(
       finterface = list(comment_prefix = "^##", trim_prefix = "^#"),
+      leading_code = NULL,
       branches = data.table::data.table(index = integer()),
       output_code = NULL,
       multi_file = FALSE
@@ -183,12 +185,25 @@ test_that("wrap_main_file_code emits each statement on its own line", {
   expect_equal(
     wrap_main_file_code(
       finterface = list(comment_prefix = NULL, trim_prefix = NULL),
+      leading_code = NULL,
       branches = data.table::data.table(index = integer()),
       output_code = NULL,
       nlines = 100,
       multi_file = FALSE
     ),
     "if (++output_lines <= max_lines) print $0; else exit"
+  )
+
+  # With leading code
+  expect_equal(
+    wrap_main_file_code(
+      finterface = list(comment_prefix = NULL, trim_prefix = NULL),
+      leading_code = 'split($1, encoded1, ":")',
+      branches = data.table::data.table(index = integer()),
+      output_code = NULL,
+      multi_file = FALSE
+    ),
+    "split($1, encoded1, \":\")\nprint $0"
   )
 })
 

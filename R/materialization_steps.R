@@ -348,27 +348,35 @@ emit_append_step <- function(column, column_info) {
 #' Each test calls the steps that materialize the columns it reads, so a step
 #' runs only on the records that reach such a test. A step a condition calls
 #' is emitted as a memoized function, so a record runs it at most once however
-#' many tests call it. Once a record passes, the output code runs every step
-#' in order: a call for a step emitted as a function, its statements
-#' otherwise.
+#' many tests call it. Every record reaches the first test the program runs,
+#' so the steps it reads run as statements ahead of the `if` instead of as
+#' calls. Once a record passes, the output code runs every other step in
+#' order: a call for a step emitted as a function, its statements otherwise.
 #'
 #' @param column_info The column table, or NULL where the file's columns are
 #'   not yet detected.
 #' @param steps The materialization steps of `column_info`.
 #' @param called_step_names The names of the steps a condition calls.
+#' @param leading_step_names The names of the steps run ahead of the `if`.
 #'
 #' @return A list with:
 #'   - `functions`: the awk definition of each called step;
-#'   - `output_code`: the awk of each step, in order.
-#'   Both are empty where the columns have no materialization steps.
+#'   - `leading_code`: the awk of each step run ahead of the `if`, in order;
+#'   - `output_code`: the awk of every other step, in order.
+#'   All are empty where the columns have no materialization steps.
 #' @keywords internal
 emit_materialization_steps <- function(
   column_info,
   steps = resolve_materialization_steps(column_info),
-  called_step_names = NULL
+  called_step_names = NULL,
+  leading_step_names = NULL
 ) {
   if (is.null(column_info)) {
-    return(list(functions = character(), output_code = character()))
+    return(list(
+      functions = character(),
+      leading_code = character(),
+      output_code = character()
+    ))
   }
   statements <- vapply(
     seq_len(nrow(steps)),
@@ -376,16 +384,18 @@ emit_materialization_steps <- function(
     character(1)
   )
   is_called <- steps$step_name %in% called_step_names
+  is_leading <- steps$step_name %in% leading_step_names
   list(
     functions = emit_memoized_step(
       steps$step_name[is_called],
       statements[is_called]
     ),
+    leading_code = statements[is_leading],
     output_code = data.table::fifelse(
       is_called,
       paste0(steps$step_name, "()"),
       statements
-    )
+    )[!is_leading]
   )
 }
 

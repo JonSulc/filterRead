@@ -4,7 +4,7 @@
 \alias{materialize_ahead_of_test}
 \title{Prefix a test with calls to the steps that materialize its columns}
 \usage{
-materialize_ahead_of_test(test_awk, tested_columns, steps)
+materialize_ahead_of_test(test_awk, tested_columns, steps, leading_test = NULL)
 }
 \arguments{
 \item{test_awk}{List with the test's awk `condition`.}
@@ -12,15 +12,29 @@ materialize_ahead_of_test(test_awk, tested_columns, steps)
 \item{tested_columns}{The names of the columns the test reads.}
 
 \item{steps}{The materialization steps of the file's columns.}
+
+\item{leading_test}{An environment whose `step_names` holds the names of
+the steps run ahead of the `if`, NULL until the first test stores them;
+or NULL, so that the test calls the steps of every column it reads.}
 }
 \value{
 `test_awk`, its `condition` wrapped as
   `(step_a() && step_b() && (condition))` and its `called_step_names`
-  naming the steps called; `test_awk` unchanged when no step materializes
-  `tested_columns`.
+  naming the steps called, which leave out the steps run ahead of the
+  `if`; `test_awk` unchanged when no step is called.
 }
 \description{
 The calls come ahead of the test's own comparison, so each column it reads
 is set before the comparison reads it.
+}
+\details{
+The steps of the first test the program runs go ahead of the `if`, and no
+test calls them (see `emit_materialization_steps()`). That test is the
+first one this function receives with `leading_test`: the call stores the
+test's steps in `leading_test$step_names`, and every later call leaves them
+out. The steps ahead of the `if` run on every record, so any test may lead
+without changing what a read returns; the tests reach this function in the
+order the program runs them, so the test that leads is the one every record
+reaches.
 }
 \keyword{internal}

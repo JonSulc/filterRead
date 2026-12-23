@@ -94,8 +94,9 @@ test_that("a parent splits once for a condition naming two of its columns", {
   expect_match(
     command,
     paste0(
-      'if ((decode_encoded1() && ((encoded1[1] == "1" || ',
-      'encoded1[1] == "chr1") && encoded1[2] <= 5000000))) {'
+      'split($1, encoded1, ":")\n',
+      '  if ((encoded1[1] == "1" || encoded1[1] == "chr1") && ',
+      'encoded1[2] <= 5000000) {'
     ),
     fixed = TRUE
   )

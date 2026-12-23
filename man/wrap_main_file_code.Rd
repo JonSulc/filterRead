@@ -6,6 +6,7 @@
 \usage{
 wrap_main_file_code(
   finterface,
+  leading_code,
   branches,
   output_code,
   nlines = NULL,
@@ -15,6 +16,9 @@ wrap_main_file_code(
 }
 \arguments{
 \item{finterface}{File interface with trim_prefix, etc.}
+
+\item{leading_code}{The awk of the materialization steps run ahead of
+the `if`}
 
 \item{branches}{data.table with condition info per block}
 
@@ -31,8 +35,8 @@ passes}
 Awk code string for main file processing
 }
 \description{
-Assembles awk code for processing the main data file: prefix trimming and
-condition blocks. For a command that reads several files, wraps the code
-in a block for the else chain.
+Assembles awk code for processing the main data file: prefix trimming, the
+steps run ahead of the `if`, and condition blocks. For a command that reads
+several files, wraps the code in a block for the else chain.
 }
 \keyword{internal}

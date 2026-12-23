@@ -7,7 +7,11 @@ test_that("no code is emitted for a bare chr column", {
   )
   expect_equal(
     emit_materialization_steps(finterface$column_info),
-    list(functions = character(), output_code = character())
+    list(
+      functions = character(),
+      leading_code = character(),
+      output_code = character()
+    )
   )
 })
 

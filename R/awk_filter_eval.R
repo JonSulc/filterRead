@@ -14,6 +14,8 @@
 #' @param finterface File interface for column mappings
 #' @param column_indices Named list mapping column names to awk refs
 #' @param steps The materialization steps of the file's columns
+#' @param leading_test An environment recording the steps of the first test
+#'   the program runs, or NULL; see `materialize_ahead_of_test()`.
 #'
 #' @return List with components:
 #'   - condition: awk condition string (e.g., "$5 < 5e-8 && $1 == 1")
@@ -26,38 +28,45 @@ emit_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
   column_indices = get_column_indices(finterface),
-  steps = resolve_materialization_steps(finterface$column_info)
+  steps = resolve_materialization_steps(finterface$column_info),
+  leading_test = NULL
 ) {
+  # The tests are emitted in the order the program runs them, the genomic
+  # constraint's last, so the first emitted is the one the program runs
+  # first.
+  is_and_block <- non_genomic_is_and_block(fcondition)
+  if (is_and_block) {
+    awk_conditions <- emit_non_genomic_condition(
+      fcondition,
+      column_indices = column_indices,
+      steps = steps,
+      leading_test = leading_test
+    )
+  } else {
+    # For non-AND blocks (i.e., OR at top level), recursively process children
+    awk_conditions <- do.call(
+      get(fcondition[[1]]),
+      lapply(
+        fcondition[-1],
+        emit_condition,
+        column_indices = column_indices,
+        steps = steps,
+        leading_test = leading_test
+      )
+    )
+  }
   regions_condition <- emit_genomic_constraint(
     fcondition,
     finterface = finterface,
     column_indices = column_indices,
-    steps = steps
-  )
-  if (non_genomic_is_and_block(fcondition)) {
-    return(and_filter_condition(
-      emit_non_genomic_condition(
-        fcondition,
-        column_indices = column_indices,
-        steps = steps
-      ),
-      regions_condition
-    ))
-  }
-  # For non-AND blocks (i.e., OR at top level), recursively process children
-  awk_conditions <- do.call(
-    get(fcondition[[1]]),
-    lapply(
-      fcondition[-1],
-      emit_condition,
-      column_indices = column_indices,
-      steps = steps
-    )
+    steps = steps,
+    leading_test = leading_test
   )
   # or_filter_condition joins its operands with a bare ||, so the children's
   # condition is parenthesized to keep && from binding to the last operand
   # alone.
-  if (length(regions_condition) != 0L &&
+  if (!is_and_block &&
+    length(regions_condition) != 0L &&
     length(awk_conditions$condition) != 0L) {
     awk_conditions <- lp_filter_condition(awk_conditions)
   }
@@ -78,6 +87,8 @@ emit_condition <- function(
 #' @param finterface File interface for column mappings
 #' @param column_indices Named list mapping column names to awk refs
 #' @param steps The materialization steps of the file's columns
+#' @param leading_test An environment recording the steps of the first test
+#'   the program runs, or NULL; see `materialize_ahead_of_test()`.
 #'
 #' @return List with the awk `condition`, and the `variable_arrays`,
 #'   `additional_files` and `called_step_names` of its tests
@@ -86,7 +97,8 @@ emit_non_genomic_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
   column_indices = get_column_indices(finterface),
-  steps = resolve_materialization_steps(finterface$column_info)
+  steps = resolve_materialization_steps(finterface$column_info),
+  leading_test = NULL
 ) {
   # A condition whose every test is genomic is empty, and so is an operand
   # whose every test was moved into the genomic constraint.
@@ -102,7 +114,8 @@ emit_non_genomic_condition <- function(
         emit_non_genomic_condition,
         finterface = finterface,
         column_indices = column_indices,
-        steps = steps
+        steps = steps,
+        leading_test = leading_test
       )
     ))
   }
@@ -118,7 +131,7 @@ emit_non_genomic_condition <- function(
     data = column_indices,
     env = asNamespace("filterRead")
   ) |>
-    materialize_ahead_of_test(tested_columns, steps)
+    materialize_ahead_of_test(tested_columns, steps, leading_test)
 }
 
 #' Prefix a test with calls to the steps that materialize its columns
@@ -126,17 +139,38 @@ emit_non_genomic_condition <- function(
 #' The calls come ahead of the test's own comparison, so each column it reads
 #' is set before the comparison reads it.
 #'
+#' The steps of the first test the program runs go ahead of the `if`, and no
+#' test calls them (see `emit_materialization_steps()`). That test is the
+#' first one this function receives with `leading_test`: the call stores the
+#' test's steps in `leading_test$step_names`, and every later call leaves them
+#' out. The steps ahead of the `if` run on every record, so any test may lead
+#' without changing what a read returns; the tests reach this function in the
+#' order the program runs them, so the test that leads is the one every record
+#' reaches.
+#'
 #' @param test_awk List with the test's awk `condition`.
 #' @param tested_columns The names of the columns the test reads.
 #' @param steps The materialization steps of the file's columns.
+#' @param leading_test An environment whose `step_names` holds the names of
+#'   the steps run ahead of the `if`, NULL until the first test stores them;
+#'   or NULL, so that the test calls the steps of every column it reads.
 #'
 #' @return `test_awk`, its `condition` wrapped as
 #'   `(step_a() && step_b() && (condition))` and its `called_step_names`
-#'   naming the steps called; `test_awk` unchanged when no step materializes
-#'   `tested_columns`.
+#'   naming the steps called, which leave out the steps run ahead of the
+#'   `if`; `test_awk` unchanged when no step is called.
 #' @keywords internal
-materialize_ahead_of_test <- function(test_awk, tested_columns, steps) {
-  called_step_names <- select_steps_for(steps, tested_columns)$step_name
+materialize_ahead_of_test <- function(
+  test_awk,
+  tested_columns,
+  steps,
+  leading_test = NULL
+) {
+  needed_step_names <- select_steps_for(steps, tested_columns)$step_name
+  if (!is.null(leading_test) && is.null(leading_test$step_names)) {
+    leading_test$step_names <- needed_step_names
+  }
+  called_step_names <- setdiff(needed_step_names, leading_test$step_names)
   if (length(called_step_names) == 0L) {
     return(test_awk)
   }
@@ -161,18 +195,21 @@ materialize_ahead_of_test <- function(test_awk, tested_columns, steps) {
 #' @param finterface File interface (used to check RSID matching)
 #' @param column_indices Named list with chr and pos column refs
 #' @param steps The materialization steps of the file's columns
+#' @param leading_test An environment recording the steps of the first test
+#'   the program runs, or NULL; see `materialize_ahead_of_test()`.
 #'
-#' @return List with the awk `condition`, which calls the materialization
-#'   steps of `chr` and `pos` ahead of its test and names them in
-#'   `called_step_names`; `list(condition = "0")` when the regions match
-#'   nothing. NULL when they impose no constraint: an unconstrained condition,
-#'   or positions handled through an RSID index.
+#' @return List with the awk `condition`, which calls, ahead of its test, the
+#'   materialization steps of `chr` and `pos` that do not run ahead of the
+#'   `if`, and names them in `called_step_names`; `list(condition = "0")` when
+#'   the regions match nothing. NULL when they impose no constraint: an
+#'   unconstrained condition, or positions handled through an RSID index.
 #' @keywords internal
 emit_genomic_constraint <- function(
   fcondition,
   finterface,
   column_indices,
-  steps
+  steps,
+  leading_test = NULL
 ) {
   regions <- genomic_constraint(fcondition)
   if (is_unconstrained(regions)) {
@@ -214,7 +251,8 @@ emit_genomic_constraint <- function(
       if (any(!is.na(regions$chr))) "chr",
       if (any(1L < regions$start | !is.na(regions$end))) "pos"
     ),
-    steps = steps
+    steps = steps,
+    leading_test = leading_test
   )
 }
 
@@ -278,14 +316,22 @@ fcondition_to_awk <- function(
 ) {
   finterface <- get_file_interface(fcondition)
   steps <- resolve_materialization_steps(finterface$column_info)
-  fcondition_awk <- fcondition_and_rsid_to_awk(fcondition, steps = steps)
+  # emit_condition() records here the steps of the first test the program
+  # runs, which run ahead of the `if`.
+  leading_test <- new.env()
+  fcondition_awk <- fcondition_and_rsid_to_awk(
+    fcondition,
+    steps = steps,
+    leading_test = leading_test
+  )
   cmd <- compile_awk_cmd(
     finterface = finterface,
     fcondition_awk = fcondition_awk,
     materialization_awk = emit_materialization_steps(
       finterface$column_info,
       steps = steps,
-      called_step_names = fcondition_awk$called_step_names
+      called_step_names = fcondition_awk$called_step_names,
+      leading_step_names = leading_test$step_names
     ),
     nlines = nlines,
     use_progfile = use_progfile
