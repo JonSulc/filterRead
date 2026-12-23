@@ -25,7 +25,6 @@ test_that("build_read_only_awk_cmd prints every record, skipping the header wher
     "awk 'BEGIN{
   FS = \"\t\"
   OFS = \"\t\"
-  header_skipped = 0
 }
 !header_skipped { header_skipped = 1; next }
 {
@@ -59,7 +58,6 @@ test_that("build_read_only_awk_cmd drops comment records", {
     "awk 'BEGIN{
   FS = \"\t\"
   OFS = \"\t\"
-  header_skipped = 0
 }
 /^##/ { next }
 !header_skipped { header_skipped = 1; next }
@@ -142,7 +140,6 @@ test_that("build_read_only_awk_cmd stops at the record cap", {
   OFS = \"\t\"
   output_lines = 0
   max_lines = 100
-  header_skipped = 0
 }
 !header_skipped { header_skipped = 1; next }
 {
@@ -181,7 +178,6 @@ test_that("build_read_only_awk_cmd counts only records the comment filter keeps"
   OFS = \"\t\"
   output_lines = 0
   max_lines = 100
-  header_skipped = 0
 }
 /^##/ { next }
 !header_skipped { header_skipped = 1; next }

@@ -90,15 +90,6 @@ test_that("a two-membership condition emits the match branch once", {
   )
 })
 
-test_that("single-file filtered read initializes header_skipped in BEGIN", {
-  finterface <- local_summary_stats_interface()
-  cmd <- finterface[pval < 0.5, return_only_cmd = TRUE]
-  expect_match(cmd, "header_skipped = 0", fixed = TRUE)
-  expect_match(
-    cmd, "!header_skipped { header_skipped = 1; next }", fixed = TRUE
-  )
-})
-
 test_that("tabix path omits FS from BEGIN", {
   finterface <- local_rsid_summary_stats_interface(build = "b38")
   cmd <- finterface[

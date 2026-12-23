@@ -4,19 +4,12 @@
 \alias{build_awk_begin_block}
 \title{Build awk BEGIN block}
 \usage{
-build_awk_begin_block(
-  sep,
-  nlines = NULL,
-  skip_header = TRUE,
-  use_command_line_fs = FALSE
-)
+build_awk_begin_block(sep, nlines = NULL, use_command_line_fs = FALSE)
 }
 \arguments{
 \item{sep}{Field separator character}
 
 \item{nlines}{Optional output line limit}
-
-\item{skip_header}{If TRUE, initialize the `header_skipped` flag to 0}
 
 \item{use_command_line_fs}{If TRUE, FS is set on command line (for
 multi-file processing with different separators)}
@@ -25,7 +18,7 @@ multi-file processing with different separators)}
 Awk BEGIN block string
 }
 \description{
-Creates BEGIN block with field separator setup, header skip flag, and
-optional line counting variables for output limiting.
+Creates BEGIN block with field separator setup and optional line counting
+variables for output limiting.
 }
 \keyword{internal}

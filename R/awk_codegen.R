@@ -145,7 +145,6 @@ compile_awk_cmd <- function(
       build_awk_begin_block(
         finterface$sep,
         nlines,
-        skip_header = emit_header_skip,
         use_command_line_fs = use_command_line_fs
       ),
       build_comment_filter_pattern(finterface$comment_prefix),
@@ -447,7 +446,6 @@ build_comment_filter_pattern <- function(comment_prefix) {
 #' Build awk pattern to skip header line
 #'
 #' Skips the first non-comment line (header) using a flag-based approach.
-#' The flag `header_skipped` must be initialized to 0 in the BEGIN block.
 #' This pattern must be placed AFTER the comment filtering pattern.
 #'
 #' @return Awk pattern that skips the first non-comment line
@@ -489,12 +487,11 @@ build_line_limit_code <- function(nlines) {
 
 #' Build awk BEGIN block
 #'
-#' Creates BEGIN block with field separator setup, header skip flag, and
-#' optional line counting variables for output limiting.
+#' Creates BEGIN block with field separator setup and optional line counting
+#' variables for output limiting.
 #'
 #' @param sep Field separator character
 #' @param nlines Optional output line limit
-#' @param skip_header If TRUE, initialize the `header_skipped` flag to 0
 #' @param use_command_line_fs If TRUE, FS is set on command line (for
 #'   multi-file processing with different separators)
 #'
@@ -503,7 +500,6 @@ build_line_limit_code <- function(nlines) {
 build_awk_begin_block <- function(
   sep,
   nlines = NULL,
-  skip_header = TRUE,
   use_command_line_fs = FALSE
 ) {
   begin_parts <- c()
@@ -527,11 +523,6 @@ build_awk_begin_block <- function(
       "output_lines = 0",
       sprintf("max_lines = %i", nlines)
     )
-  }
-
-  # Add header skip flag if necessary
-  if (skip_header) {
-    begin_parts <- c(begin_parts, "header_skipped = 0")
   }
 
   # Return NULL if nothing to put in BEGIN block
@@ -566,11 +557,7 @@ build_read_only_awk_cmd <- function(
   skip_header = TRUE
 ) {
   parts <- c(
-    build_awk_begin_block(
-      finterface$sep,
-      nlines = nlines,
-      skip_header = skip_header
-    ),
+    build_awk_begin_block(finterface$sep, nlines = nlines),
     build_comment_filter_pattern(finterface$comment_prefix),
     if (skip_header) {
       build_header_skip_pattern()

@@ -11,7 +11,6 @@ Awk pattern that skips the first non-comment line
 }
 \description{
 Skips the first non-comment line (header) using a flag-based approach.
-The flag `header_skipped` must be initialized to 0 in the BEGIN block.
 This pattern must be placed AFTER the comment filtering pattern.
 }
 \keyword{internal}
