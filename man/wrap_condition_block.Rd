@@ -6,7 +6,7 @@
 \usage{
 wrap_condition_block(
   condition = NULL,
-  column_arrays_after_conditions = NULL,
+  output_code = NULL,
   print_prefix = NULL,
   rsid_condition = NULL,
   nlines = NULL,
@@ -16,8 +16,8 @@ wrap_condition_block(
 \arguments{
 \item{condition}{Awk condition string (e.g., "$5 < 5e-8")}
 
-\item{column_arrays_after_conditions}{Awk code for post-condition
-column processing}
+\item{output_code}{The awk of the materialization steps, run once the record
+passes}
 
 \item{print_prefix}{Optional prefix to add to output (for RSID chr:pos)}
 

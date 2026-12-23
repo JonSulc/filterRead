@@ -249,7 +249,7 @@ or_filter_condition <- function(
 #' Generic condition combiner
 #'
 #' Combines two condition lists with a specified operator, merging their
-#' variable_arrays and additional_files.
+#' variable_arrays, additional_files and called_step_names.
 #'
 #' @param fcondition1 First condition list
 #' @param fcondition2 Second condition list
@@ -260,6 +260,7 @@ or_filter_condition <- function(
 #'     carries one
 #'   - variable_arrays: merged from both conditions
 #'   - additional_files: merged from both conditions
+#'   - called_step_names: the materialization steps either condition calls
 #' @keywords internal
 combine_filter_condition <- function(
   fcondition1,
@@ -278,6 +279,10 @@ combine_filter_condition <- function(
     additional_files = c(
       fcondition1$additional_files,
       fcondition2$additional_files
+    ),
+    called_step_names = union(
+      fcondition1$called_step_names,
+      fcondition2$called_step_names
     )
   )
 }

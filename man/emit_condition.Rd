@@ -7,7 +7,8 @@
 emit_condition(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface)
+  column_indices = get_column_indices(finterface),
+  steps = resolve_materialization_steps(finterface$column_info)
 )
 }
 \arguments{
@@ -16,12 +17,16 @@ emit_condition(
 \item{finterface}{File interface for column mappings}
 
 \item{column_indices}{Named list mapping column names to awk refs}
+
+\item{steps}{The materialization steps of the file's columns}
 }
 \value{
 List with components:
   - condition: awk condition string (e.g., "$5 < 5e-8 && $1 == 1")
   - variable_arrays: awk code for loading %in% arrays
   - additional_files: temp files that need to be passed to awk
+  - called_step_names: the names of the materialization steps the
+    condition calls
 }
 \description{
 Main entry point for converting a filter_condition (with its genomic

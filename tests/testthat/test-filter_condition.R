@@ -796,7 +796,8 @@ test_that("Parsing to command line works", {
     list(
       variable_arrays = NULL,
       condition = "$1 < 3 || $2 > 42",
-      additional_files = NULL
+      additional_files = NULL,
+      called_step_names = NULL
     )
   )
   expect_equal(
@@ -807,7 +808,8 @@ test_that("Parsing to command line works", {
     list(
       variable_arrays = NULL,
       condition = "$1 < 3 && $2 > 42",
-      additional_files = NULL
+      additional_files = NULL,
+      called_step_names = NULL
     )
   )
 })
@@ -858,7 +860,7 @@ test_that("%in% parsing works", {
         "  \\}\n",
         "  else \\{\n",
         "    if \\(FNR == 1\\) next\n",
-        "      if \\(\\(\\$1 in var\\1\\)\\) \\{\n",
+        "    if \\(\\(\\$1 in var\\1\\)\\) \\{\n",
         "      print \\$0\n",
         "    \\}\n",
         "  \\}\n",
@@ -882,9 +884,10 @@ test_that("Parentheses work as expected", {
     ) |>
       emit_non_genomic_condition(finterface = finterface),
     list(
-      variable_arrays  = NULL,
-      condition        = "($2 < 3 && $1 == \"a\")",
-      additional_files = NULL
+      variable_arrays   = NULL,
+      condition         = "($2 < 3 && $1 == \"a\")",
+      additional_files  = NULL,
+      called_step_names = NULL
     )
   )
   expect_equal(
@@ -896,7 +899,8 @@ test_that("Parentheses work as expected", {
     list(
       variable_arrays = NULL,
       condition = "($2 < 3 && $1 == \"a\") || (123 < $2 && $2 < 234 && $1 == \"b\")",
-      additional_files = NULL
+      additional_files = NULL,
+      called_step_names = NULL
     )
   )
 
@@ -1537,7 +1541,10 @@ test_that("a parenthesized chromosome or position test filters the read", {
   expect_read_matches_r(
     finterface,
     quote(ref == "A" & (pos <= 200 | 400 <= pos)),
-    expected_awk_condition = '$3 == "A" && ($2 <= 200 || 400 <= $2)'
+    expected_awk_condition = paste0(
+      '(uppercase_ref() && ($3 == "A")) && ',
+      '($2 <= 200 || 400 <= $2)'
+    )
   )
   expect_read_matches_r(
     finterface,
@@ -1607,13 +1614,18 @@ test_that("a genomic constraint beside a parenthesized OR filters the read", {
   expect_read_matches_r(
     finterface,
     quote(pos <= 200 & (ref == "A" | alt == "G")),
-    expected_awk_condition = '(($3 == "A" || $4 == "G")) && $2 <= 200'
+    expected_awk_condition = paste0(
+      '(((uppercase_ref() && ($3 == "A")) || ',
+      '(uppercase_alt() && ($4 == "G")))) && $2 <= 200'
+    )
   )
   expect_read_matches_r(
     finterface,
     quote(chr == "1" & (ref == "A" | alt == "G")),
-    expected_awk_condition =
-      '(($3 == "A" || $4 == "G")) && ($1 == "1" || $1 == "chr1")'
+    expected_awk_condition = paste0(
+      '(((uppercase_ref() && ($3 == "A")) || ',
+      '(uppercase_alt() && ($4 == "G")))) && ($1 == "1" || $1 == "chr1")'
+    )
   )
 })
 
@@ -1627,7 +1639,8 @@ test_that("a region_set beside a parenthesized OR filters the read", {
   expect_match(
     finterface[regions & (ref == "A" | alt == "G"), return_only_cmd = TRUE],
     paste0(
-      'if ((($3 == "A" || $4 == "G")) && ($1 == "1" || $1 == "chr1") && ',
+      'if ((((uppercase_ref() && ($3 == "A")) || ',
+      '(uppercase_alt() && ($4 == "G")))) && ($1 == "1" || $1 == "chr1") && ',
       '$2 <= 250) {'
     ),
     fixed = TRUE
@@ -1646,7 +1659,9 @@ test_that("a repeated constraint is emitted once, not at every node", {
         (chr == "1" & (pval < 0.5 | alt == "T"))
     ),
     expected_awk_condition = paste0(
-      '((($3 == "A" || $4 == "G")) && (($5 < 0.5 || $4 == "T"))) && ',
+      '((((uppercase_ref() && ($3 == "A")) || ',
+      '(uppercase_alt() && ($4 == "G")))) && ',
+      '(($5 < 0.5 || (uppercase_alt() && ($4 == "T"))))) && ',
       '($1 == "1" || $1 == "chr1")'
     )
   )
@@ -1665,7 +1680,9 @@ test_that("a repeated region_set is emitted once", {
       return_only_cmd = TRUE
     ],
     paste0(
-      'if ((($3 == "A" || $4 == "G") && ($5 < 0.5 || $4 == "T")) && ',
+      'if ((((uppercase_ref() && ($3 == "A")) || ',
+      '(uppercase_alt() && ($4 == "G"))) && ',
+      '($5 < 0.5 || (uppercase_alt() && ($4 == "T")))) && ',
       '(($1 == "1" || $1 == "chr1") && $2 <= 250 || ',
       '($1 == "2" || $1 == "chr2") && $2 <= 250)) {'
     ),

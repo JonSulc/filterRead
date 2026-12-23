@@ -13,108 +13,140 @@
 #' @param fcondition A filter_condition object (call-like structure)
 #' @param finterface File interface for column mappings
 #' @param column_indices Named list mapping column names to awk refs
+#' @param steps The materialization steps of the file's columns
 #'
 #' @return List with components:
 #'   - condition: awk condition string (e.g., "$5 < 5e-8 && $1 == 1")
 #'   - variable_arrays: awk code for loading %in% arrays
 #'   - additional_files: temp files that need to be passed to awk
+#'   - called_step_names: the names of the materialization steps the
+#'     condition calls
 #' @keywords internal
 emit_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface)
+  column_indices = get_column_indices(finterface),
+  steps = resolve_materialization_steps(finterface$column_info)
 ) {
-  # For non-AND blocks (i.e., OR at top level), recursively process children
-  if (!non_genomic_is_and_block(fcondition)) {
-    awk_conditions <- do.call(
-      get(fcondition[[1]]),
-      lapply(
-        fcondition[-1],
-        emit_condition,
-        column_indices = column_indices
-      )
-    )
-    regions_condition <- emit_genomic_constraint(
-      fcondition,
-      finterface = finterface,
-      column_indices = column_indices
-    )
-    if (length(regions_condition) != 0L) {
-      # or_filter_condition joins its operands with a bare ||, so the
-      # children's condition is parenthesized to keep && from binding to
-      # the last operand alone.
-      awk_conditions$condition <- c(
-        if (length(awk_conditions$condition) != 0L) {
-          sprintf("(%s)", awk_conditions$condition)
-        },
-        regions_condition
-      ) |>
-        paste(collapse = " && ")
-    }
-    return(awk_conditions)
-  }
-  # For AND blocks, emit the non-genomic conditions first
-  awk_conditions <- emit_non_genomic_condition(
+  regions_condition <- emit_genomic_constraint(
     fcondition,
-    column_indices = column_indices
+    finterface = finterface,
+    column_indices = column_indices,
+    steps = steps
   )
-  # Then add the rule conditions (chr == X && Y <= pos && pos <= Z)
-  awk_conditions$condition <- c(
-    awk_conditions$condition,
-    emit_genomic_constraint(
-      fcondition,
-      finterface = finterface,
-      column_indices = column_indices
-    )
-  )
-  # Drop empty fragments before combining: paste on a list containing
-  # zero-length elements emits the literal "character(0)" because R coerces
-  # each empty vector to a string. Empty conditions reduce to NULL so
-  # downstream codegen can omit the wrapping `if (...)`.
-  awk_conditions$condition <- unlist(awk_conditions$condition)
-  if (length(awk_conditions$condition) == 0) {
-    awk_conditions$condition <- NULL
-  } else {
-    awk_conditions$condition <- paste(awk_conditions$condition,
-      collapse = " && "
-    )
+  if (non_genomic_is_and_block(fcondition)) {
+    return(and_filter_condition(
+      emit_non_genomic_condition(
+        fcondition,
+        column_indices = column_indices,
+        steps = steps
+      ),
+      regions_condition
+    ))
   }
-  awk_conditions
+  # For non-AND blocks (i.e., OR at top level), recursively process children
+  awk_conditions <- do.call(
+    get(fcondition[[1]]),
+    lapply(
+      fcondition[-1],
+      emit_condition,
+      column_indices = column_indices,
+      steps = steps
+    )
+  )
+  # or_filter_condition joins its operands with a bare ||, so the children's
+  # condition is parenthesized to keep && from binding to the last operand
+  # alone.
+  if (length(regions_condition) != 0L &&
+    length(awk_conditions$condition) != 0L) {
+    awk_conditions <- lp_filter_condition(awk_conditions)
+  }
+  and_filter_condition(awk_conditions, regions_condition)
 }
 
 #' Emit the non-genomic part of a filter condition as awk
 #'
 #' Converts filter_condition expressions (excluding the genomic constraint) to
 #' awk conditions by evaluating them in an environment where column names
-#' resolve to awk column references.
+#' resolve to awk column references. A composite condition combines its
+#' operands' emissions. Each test is post-processed when it is reached, and
+#' calls the materialization steps of the columns it reads ahead of its own
+#' comparison: the columns it names, and those its `declared_columns`
+#' attribute states.
 #'
 #' @param fcondition A filter_condition object (excluding genomic parts)
 #' @param finterface File interface for column mappings
 #' @param column_indices Named list mapping column names to awk refs
+#' @param steps The materialization steps of the file's columns
 #'
-#' @return List with condition string and optional variable_arrays/files
+#' @return List with the awk `condition`, and the `variable_arrays`,
+#'   `additional_files` and `called_step_names` of its tests
 #' @keywords internal
 emit_non_genomic_condition <- function(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface)
+  column_indices = get_column_indices(finterface),
+  steps = resolve_materialization_steps(finterface$column_info)
 ) {
-  if (length(fcondition) == 0) {
+  # A condition whose every test is genomic is empty, and so is an operand
+  # whose every test was moved into the genomic constraint.
+  if (length(fcondition) == 0L) {
     return()
   }
-  # The atomic constructors (in_filter_condition, eq_filter_condition, ...)
-  # and the &/| combinators are unexported, so they only resolve in this
-  # package's namespace. quo_squash flattens the post-processed tree --
-  # including the nested quosures of composite conditions -- into a bare
-  # expression so eval_tidy honors `env` instead of each quosure's captured
-  # environment (which under library() cannot see the constructors). Column
-  # symbols still resolve through the `column_indices` data mask; all
-  # user-supplied values were reduced to literals during construction.
+  operator <- as.character(fcondition[[1]])
+  if (operator %in% unlist(composite_fc_operators)) {
+    return(do.call(
+      get(operator, envir = asNamespace("filterRead")),
+      lapply(
+        fcondition[-1],
+        emit_non_genomic_condition,
+        finterface = finterface,
+        column_indices = column_indices,
+        steps = steps
+      )
+    ))
+  }
+  fcondition <- post_process(fcondition, finterface)
+  tested_columns <- c(
+    intersect(all.vars(rlang::get_expr(fcondition)), names(column_indices)),
+    attr(fcondition, "declared_columns")
+  )
+  # quo_squash() drops the captured environment so that the unexported
+  # constructors resolve here; every value in the test is already a literal.
   rlang::eval_tidy(
-    rlang::quo_squash(post_process(fcondition)),
+    rlang::quo_squash(fcondition),
     data = column_indices,
     env = asNamespace("filterRead")
+  ) |>
+    materialize_ahead_of_test(tested_columns, steps)
+}
+
+#' Prefix a test with calls to the steps that materialize its columns
+#'
+#' The calls come ahead of the test's own comparison, so each column it reads
+#' is set before the comparison reads it.
+#'
+#' @param test_awk List with the test's awk `condition`.
+#' @param tested_columns The names of the columns the test reads.
+#' @param steps The materialization steps of the file's columns.
+#'
+#' @return `test_awk`, its `condition` wrapped as
+#'   `(step_a() && step_b() && (condition))` and its `called_step_names`
+#'   naming the steps called; `test_awk` unchanged when no step materializes
+#'   `tested_columns`.
+#' @keywords internal
+materialize_ahead_of_test <- function(test_awk, tested_columns, steps) {
+  called_step_names <- select_steps_for(steps, tested_columns)$step_name
+  if (length(called_step_names) == 0L) {
+    return(test_awk)
+  }
+  test_awk$condition <- sprintf(
+    "(%s && (%s))",
+    paste0(called_step_names, "()", collapse = " && "),
+    test_awk$condition
   )
+  test_awk$called_step_names <- called_step_names
+  test_awk
 }
 
 #' Convert a condition's genomic constraint to awk
@@ -128,15 +160,19 @@ emit_non_genomic_condition <- function(
 #'   translate
 #' @param finterface File interface (used to check RSID matching)
 #' @param column_indices Named list with chr and pos column refs
+#' @param steps The materialization steps of the file's columns
 #'
-#' @return Character string with the awk condition, `"0"` when the regions
-#'   match nothing, or NULL when they impose no constraint: an unconstrained
-#'   condition, or positions handled through an RSID index
+#' @return List with the awk `condition`, which calls the materialization
+#'   steps of `chr` and `pos` ahead of its test and names them in
+#'   `called_step_names`; `list(condition = "0")` when the regions match
+#'   nothing. NULL when they impose no constraint: an unconstrained condition,
+#'   or positions handled through an RSID index.
 #' @keywords internal
 emit_genomic_constraint <- function(
   fcondition,
   finterface,
-  column_indices
+  column_indices,
+  steps
 ) {
   regions <- genomic_constraint(fcondition)
   if (is_unconstrained(regions)) {
@@ -145,7 +181,7 @@ emit_genomic_constraint <- function(
   # An empty region set matches nothing on an RSID-indexed file as on any
   # other, so that is checked before the RSID bail below.
   if (is_empty_region_set(regions)) {
-    return("0")
+    return(list(condition = "0"))
   }
   # Positions on an RSID-indexed file are handled through the index
   if (needs_rsid_matching(finterface)) {
@@ -172,7 +208,14 @@ emit_genomic_constraint <- function(
   if (is_complement(regions)) {
     regions_fcs <- sprintf("!(%s)", regions_fcs)
   }
-  regions_fcs
+  materialize_ahead_of_test(
+    list(condition = regions_fcs),
+    tested_columns = c(
+      if (any(!is.na(regions$chr))) "chr",
+      if (any(1L < regions$start | !is.na(regions$end))) "pos"
+    ),
+    steps = steps
+  )
 }
 
 #' Convert one rule to an awk condition
@@ -220,8 +263,8 @@ emit_rule <- function(
 #' Convert filter condition to complete awk command
 #'
 #' Main entry point for translating a filter_condition into a runnable awk
-#' command string. Handles column array setup, condition evaluation, and
-#' command assembly.
+#' command string. Handles condition evaluation, the materialization steps the
+#' condition calls, and command assembly.
 #'
 #' @param fcondition A filter_condition object
 #' @inheritParams compile_awk_cmd
@@ -233,24 +276,22 @@ fcondition_to_awk <- function(
   nlines = NULL,
   use_progfile = TRUE
 ) {
-  # Determine which columns need array splitting (for encoded columns)
-  column_arrays <- get_awk_column_arrays(
-    get_file_interface(fcondition),
-    fcondition = fcondition
-  )
-
-  # Convert condition to awk and assemble full command. The bundle's array_loads
-  # carry any tempfiles created for %in% matching; expose them on the returned
-  # command so callers can clean up after fread consumes them.
-  fcondition_awk <- fcondition_and_rsid_to_awk(fcondition)
+  finterface <- get_file_interface(fcondition)
+  steps <- resolve_materialization_steps(finterface$column_info)
+  fcondition_awk <- fcondition_and_rsid_to_awk(fcondition, steps = steps)
   cmd <- compile_awk_cmd(
-    finterface = get_file_interface(fcondition),
+    finterface = finterface,
     fcondition_awk = fcondition_awk,
-    column_arrays_before_conditions = column_arrays$before_if,
-    column_arrays_after_conditions = column_arrays$after_if,
+    materialization_awk = emit_materialization_steps(
+      finterface$column_info,
+      steps = steps,
+      called_step_names = fcondition_awk$called_step_names
+    ),
     nlines = nlines,
     use_progfile = use_progfile
   )
+  # Awk reads the %in% arrays from temp files; the caller removes them, with
+  # the program file, once the command has run.
   attr(cmd, "additional_files") <- c(
     fcondition_awk$array_loads$temp_file,
     attr(cmd, "additional_files")

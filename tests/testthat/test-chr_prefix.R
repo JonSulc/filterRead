@@ -5,7 +5,10 @@ test_that("no code is emitted for a bare chr column", {
     ),
     build = "b38"
   )
-  expect_null(get_awk_column_arrays(finterface))
+  expect_equal(
+    emit_materialization_steps(finterface$column_info),
+    list(functions = character(), output_code = character())
+  )
 })
 
 test_that("a prefixed chr column in the first field substitutes on $0", {
@@ -16,7 +19,7 @@ test_that("a prefixed chr column in the first field substitutes on $0", {
     build = "b38"
   )
   expect_equal(
-    get_awk_column_arrays(finterface)$after_if,
+    emit_materialization_steps(finterface$column_info)$output_code,
     'sub(/^chr/, "")'
   )
 })
@@ -29,7 +32,7 @@ test_that("a prefixed chr column elsewhere substitutes on its field", {
     build = "b38"
   )
   expect_equal(
-    get_awk_column_arrays(finterface)$after_if,
+    emit_materialization_steps(finterface$column_info)$output_code,
     'sub(/^chr/, "", $2)'
   )
   expect_equal(finterface[]$chr, c("1", "2"))
@@ -45,7 +48,7 @@ test_that("a quoted prefixed chr column reads back bare", {
     build = "b38"
   )
   expect_equal(
-    get_awk_column_arrays(finterface)$after_if,
+    emit_materialization_steps(finterface$column_info)$output_code,
     'sub(/^"chr/, "\\"", $2)'
   )
   expect_equal(finterface[]$chr, c("1", "2"))

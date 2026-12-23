@@ -4,21 +4,16 @@
 \alias{is_simple_read}
 \title{Check if this is a simple read with no filtering/processing}
 \usage{
-is_simple_read(
-  branches,
-  array_loads,
-  column_arrays_before_conditions,
-  column_arrays_after_conditions
-)
+is_simple_read(branches, array_loads, output_code)
 }
 \arguments{
 \item{branches}{Branch data.table from fcondition_and_rsid_to_awk (or NULL)}
 
-\item{array_loads}{Array-load data.table (may have zero rows)}
+\item{array_loads}{Array-load data.table, possibly with zero rows; never
+NULL}
 
-\item{column_arrays_before_conditions}{Awk code for pre-condition splits}
-
-\item{column_arrays_after_conditions}{Awk code for post-condition processing}
+\item{output_code}{The `output_code` of `emit_materialization_steps()`.
+Its leading code needs no check: only a condition has a leading test.}
 }
 \value{
 TRUE if no filtering needed, FALSE otherwise

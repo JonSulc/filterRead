@@ -4,7 +4,13 @@
 \alias{in_membership_atom}
 \title{Membership atom over a literal awk field expression}
 \usage{
-in_membership_atom(column_expr, values, context, build)
+in_membership_atom(
+  column_expr,
+  values,
+  context,
+  build,
+  declared_columns = NULL
+)
 }
 \arguments{
 \item{column_expr}{Literal awk expression for the left operand of `in`.}
@@ -14,6 +20,9 @@ in_membership_atom(column_expr, values, context, build)
 \item{context}{Context environment carrying `$finterface`.}
 
 \item{build}{Genome build string.}
+
+\item{declared_columns}{The names of the columns `column_expr` reads, whose
+materialization steps the atom calls ahead of its test.}
 }
 \value{
 A filter_condition atom.

@@ -121,16 +121,26 @@ unconstrained_condition <- function(
 #' @param values Vector staged into the awk associative array.
 #' @param context Context environment carrying `$finterface`.
 #' @param build Genome build string.
+#' @param declared_columns The names of the columns `column_expr` reads, whose
+#'   materialization steps the atom calls ahead of its test.
 #' @return A filter_condition atom.
 #' @keywords internal
-in_membership_atom <- function(column_expr, values, context, build) {
-  new_filter_condition(
+in_membership_atom <- function(
+  column_expr,
+  values,
+  context,
+  build,
+  declared_columns = NULL
+) {
+  atom <- new_filter_condition(
     rlang::new_quosure(
       rlang::call2("in_filter_condition", column_expr, values)
     ),
     finterface = context,
     build = build
   )
+  attr(atom, "declared_columns") <- declared_columns
+  atom
 }
 
 

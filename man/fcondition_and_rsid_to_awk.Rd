@@ -8,7 +8,8 @@ fcondition_and_rsid_to_awk(
   fcondition,
   rsid_reference = get_file_interface(fcondition)$column_info["rsid", awk_reference, on =
     "name"],
-  index = 0
+  index = 0,
+  steps = resolve_materialization_steps(get_file_interface(fcondition)$column_info)
 )
 }
 \arguments{
@@ -17,9 +18,12 @@ fcondition_and_rsid_to_awk(
 \item{rsid_reference}{Awk column ref for RSID column (e.g., "$3")}
 
 \item{index}{Counter for multiple branches (for unique array names)}
+
+\item{steps}{The materialization steps of the file's columns}
 }
 \value{
-A named list of two `data.table`s whose row counts are independent:
+A named list of two `data.table`s whose row counts are independent,
+  and the steps the branches call:
   - branches: one row per condition branch. Always carries `condition` (the
     non-genomic awk guard). On the RSID path it also carries `index` (branch
     index for unique array naming), `awk_code_block` (awk loading the RSID
@@ -29,6 +33,8 @@ A named list of two `data.table`s whose row counts are independent:
     condition has no predicate at all.
   - array_loads: one row per `\%in\%` membership array, from
     `array_loads_from_awk_conditions()`; zero rows when there are none.
+  - called_step_names: the names of the materialization steps the branches'
+    conditions call.
 }
 \description{
 Handles files that use RSID-based indexing (files without chr/pos columns

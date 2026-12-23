@@ -36,10 +36,10 @@ test_that("positional filtering works with a redundant encoded column", {
 })
 
 test_that("the demoted parent is read through raw with no per-record split", {
-  fi <- local_file_interface(dt = real_and_encoded_dt(), build = "b38")
-  arrays <- get_awk_column_arrays(fi)
-  expect_false(any(grepl("encoded1", unlist(arrays))))
-  result <- fi[chr == 1 & pos < 500]
+  finterface <- local_file_interface(dt = real_and_encoded_dt(), build = "b38")
+  materialization_awk <- emit_materialization_steps(finterface$column_info)
+  expect_false(any(grepl("encoded1", unlist(materialization_awk))))
+  result <- finterface[chr == 1 & pos < 500]
   expect_equal(result$chr_colon_pos, "1:100")
 })
 
@@ -89,15 +89,14 @@ test_that("a parent splits once for a condition naming two of its columns", {
   regions <- region_set(
     chr = "chr1", start = 1L, end = 5000000L, build = "b38"
   )
-  expect_equal(
-    get_awk_column_arrays(
-      finterface,
-      new_filter_condition(regions, finterface = finterface)
-    )$before_if,
-    c(
-      'split($1, encoded1, ":")',
-      "$2 = toupper($2)",
-      "$3 = toupper($3)"
-    )
+  command <- finterface[regions, return_only_cmd = TRUE]
+  expect_length(gregexpr("split(", command, fixed = TRUE)[[1]], 1L)
+  expect_match(
+    command,
+    paste0(
+      'if ((decode_encoded1() && ((encoded1[1] == "1" || ',
+      'encoded1[1] == "chr1") && encoded1[2] <= 5000000))) {'
+    ),
+    fixed = TRUE
   )
 })

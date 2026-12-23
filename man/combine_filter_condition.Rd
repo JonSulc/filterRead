@@ -19,9 +19,10 @@ Combined condition list with:
     carries one
   - variable_arrays: merged from both conditions
   - additional_files: merged from both conditions
+  - called_step_names: the materialization steps either condition calls
 }
 \description{
 Combines two condition lists with a specified operator, merging their
-variable_arrays and additional_files.
+variable_arrays, additional_files and called_step_names.
 }
 \keyword{internal}

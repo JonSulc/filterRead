@@ -6,17 +6,17 @@ test_that("wrap_condition_block works with all parameter combinations", {
   expect_equal(
     wrap_condition_block(
       condition = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = NULL
     ),
     "print $0"
   )
 
-  # With column arrays only
+  # With output code only
   expect_equal(
     wrap_condition_block(
       condition = NULL,
-      column_arrays_after_conditions = "$1 = encoded1[1] OFS encoded1[2]",
+      output_code = "$1 = encoded1[1] OFS encoded1[2]",
       print_prefix = NULL
     ),
     "$1 = encoded1[1] OFS encoded1[2]\nprint $0"
@@ -26,7 +26,7 @@ test_that("wrap_condition_block works with all parameter combinations", {
   expect_equal(
     wrap_condition_block(
       condition = "$1 == 1",
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = NULL
     ),
     paste0(
@@ -36,11 +36,11 @@ test_that("wrap_condition_block works with all parameter combinations", {
     )
   )
 
-  # With condition and column arrays
+  # With condition and output code
   expect_equal(
     wrap_condition_block(
       condition = "$1 == 1",
-      column_arrays_after_conditions = "$1 = encoded1[1] OFS encoded1[2]",
+      output_code = "$1 = encoded1[1] OFS encoded1[2]",
       print_prefix = NULL
     ),
     "if ($1 == 1) {\n  $1 = encoded1[1] OFS encoded1[2]\n  print $0\n}"
@@ -50,7 +50,7 @@ test_that("wrap_condition_block works with all parameter combinations", {
   expect_equal(
     wrap_condition_block(
       condition = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = "tabix[$1] OFS "
     ),
     "print tabix[$1] OFS $0"
@@ -60,7 +60,7 @@ test_that("wrap_condition_block works with all parameter combinations", {
   expect_equal(
     wrap_condition_block(
       condition = "$1 == 1",
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = "tabix[$1] OFS "
     ),
     "if ($1 == 1) {\n  print tabix[$1] OFS $0\n}"
@@ -70,7 +70,7 @@ test_that("wrap_condition_block works with all parameter combinations", {
   expect_equal(
     wrap_condition_block(
       condition = "$1 == 1",
-      column_arrays_after_conditions = "$1 = encoded1[1] OFS encoded1[2]",
+      output_code = "$1 = encoded1[1] OFS encoded1[2]",
       print_prefix = "tabix[$1] OFS "
     ),
     paste0(
@@ -87,7 +87,7 @@ test_that("wrap_condition_block works with nlines parameter", {
   expect_equal(
     wrap_condition_block(
       condition = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = NULL,
       nlines = 100
     ),
@@ -98,7 +98,7 @@ test_that("wrap_condition_block works with nlines parameter", {
   expect_equal(
     wrap_condition_block(
       condition = "$1 == 1",
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = NULL,
       nlines = 50
     ),
@@ -113,7 +113,7 @@ test_that("wrap_condition_block works with nlines parameter", {
   expect_equal(
     wrap_condition_block(
       condition = "$2 > 100",
-      column_arrays_after_conditions = "$3 = encoded2[1] OFS encoded2[2]",
+      output_code = "$3 = encoded2[1] OFS encoded2[2]",
       print_prefix = "rsid0[$4] OFS ",
       nlines = 25
     ),
@@ -131,7 +131,7 @@ test_that("wrap_condition_block works with rsid_condition parameter", {
   expect_equal(
     wrap_condition_block(
       condition = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = NULL,
       rsid_condition = "$3 in rsid0"
     ),
@@ -142,7 +142,7 @@ test_that("wrap_condition_block works with rsid_condition parameter", {
   expect_equal(
     wrap_condition_block(
       condition = "$1 == 1",
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       print_prefix = NULL,
       rsid_condition = "$3 in rsid0"
     ),
@@ -156,29 +156,16 @@ test_that("wrap_condition_block works with rsid_condition parameter", {
   )
 })
 
-test_that("wrap_main_file_code works with various parameter combinations", {
+test_that("wrap_main_file_code emits each statement on its own line", {
   # Basic case
   expect_equal(
     wrap_main_file_code(
       finterface = list(comment_prefix = NULL, trim_prefix = NULL),
       branches = data.table::data.table(index = integer()),
-      column_arrays_before_conditions = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       multi_file = FALSE
     ),
     "print $0"
-  )
-
-  # With before conditions arrays
-  expect_equal(
-    wrap_main_file_code(
-      finterface = list(comment_prefix = NULL, trim_prefix = NULL),
-      branches = data.table::data.table(index = integer()),
-      column_arrays_before_conditions = "split($1, encoded1, \":\")",
-      column_arrays_after_conditions = NULL,
-      multi_file = FALSE
-    ),
-    "split($1, encoded1, \":\")\n  print $0"
   )
 
   # With prefix handling
@@ -186,11 +173,10 @@ test_that("wrap_main_file_code works with various parameter combinations", {
     wrap_main_file_code(
       finterface = list(comment_prefix = "^##", trim_prefix = "^#"),
       branches = data.table::data.table(index = integer()),
-      column_arrays_before_conditions = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       multi_file = FALSE
     ),
-    "gsub(/^#/, \"\", $0)\n  print $0"
+    "gsub(/^#/, \"\", $0)\nprint $0"
   )
 
   # With nlines
@@ -198,8 +184,7 @@ test_that("wrap_main_file_code works with various parameter combinations", {
     wrap_main_file_code(
       finterface = list(comment_prefix = NULL, trim_prefix = NULL),
       branches = data.table::data.table(index = integer()),
-      column_arrays_before_conditions = NULL,
-      column_arrays_after_conditions = NULL,
+      output_code = NULL,
       nlines = 100,
       multi_file = FALSE
     ),
@@ -210,7 +195,7 @@ test_that("wrap_main_file_code works with various parameter combinations", {
 test_that("wrap_full_code_block works with empty nlines", {
   expect_equal(
     wrap_condition_block(
-      column_arrays_after_conditions = "$1 = \"chr\"$1",
+      output_code = "$1 = \"chr\"$1",
       nlines = NULL
     ),
     "$1 = \"chr\"$1\nprint $0"
@@ -218,7 +203,7 @@ test_that("wrap_full_code_block works with empty nlines", {
   # Because NULL + 1 = integer(0), the function also neeed to handle that
   expect_equal(
     wrap_condition_block(
-      column_arrays_after_conditions = "$1 = \"chr\"$1",
+      output_code = "$1 = \"chr\"$1",
       nlines = integer(0)
     ),
     "$1 = \"chr\"$1\nprint $0"

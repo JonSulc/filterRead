@@ -149,3 +149,10 @@ test_that("a step a condition calls is emitted as a memoized function", {
     )
   )
 })
+
+test_that("a record that skips a column's test still returns it materialized", {
+  finterface <- local_file_interface(dt = make_effect_allele_pair_stats())
+  result <- finterface[pval < 0.15 | allele1 == "C"]
+  expect_equal(result$allele1, c("A", "C"))
+  expect_equal(result$allele2, c("G", "T"))
+})

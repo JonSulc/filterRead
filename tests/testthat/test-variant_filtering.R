@@ -334,6 +334,31 @@ test_that("finterface[v] matches a record whose alleles are lower case", {
   expect_equal(finterface[variants]$pos, 100L)
 })
 
+test_that("a variant condition beside another matches lower-case alleles", {
+  finterface <- local_file_interface(
+    dt = data.table::data.table(
+      chr = c("chr1", "chr1", "chr2"),
+      pos = c(100L, 200L, 300L),
+      ref = c("a", "c", "a"),
+      alt = c("g", "t", "g"),
+      pval = c(0.1, 0.01, 0.3)
+    ),
+    build = "b38"
+  )
+  variants <- new_variant_set(
+    data.table::data.table(
+      chr = c("chr1", "chr2"),
+      pos = c(100L, 300L),
+      ref = "A",
+      alt = "G"
+    ),
+    build = "b38"
+  )
+  either <- finterface[variants | pval < 0.05]
+  expect_equal(either$pos, c(100L, 200L, 300L))
+  expect_equal(either$ref, c("A", "C", "A"))
+})
+
 test_that("finterface[v] matches with an encoded parent beside real chr/pos", {
   fi <- local_file_interface(
     dt = data.table::data.table(

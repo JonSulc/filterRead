@@ -7,8 +7,8 @@
 compile_awk_cmd(
   finterface,
   fcondition_awk = NULL,
-  column_arrays_before_conditions = get_awk_column_arrays(finterface)$before_if,
-  column_arrays_after_conditions = get_awk_column_arrays(finterface)$after_if,
+  materialization_awk = emit_materialization_steps(finterface$column_info,
+    called_step_names = fcondition_awk$called_step_names),
   nlines = NULL,
   skip_header = TRUE,
   use_progfile = TRUE
@@ -18,14 +18,12 @@ compile_awk_cmd(
 \item{finterface}{File interface with filename, separator, prefixes}
 
 \item{fcondition_awk}{Named list from fcondition_and_rsid_to_awk with two
-data.tables: branches (one row per condition branch) and array_loads
-(one row per `\%in\%` membership array)}
+data.tables, branches (one row per condition branch) and array_loads
+(one row per `\%in\%` membership array), and the names of the
+materialization steps the condition calls}
 
-\item{column_arrays_before_conditions}{Awk code for column splits needed
-before evaluating conditions}
-
-\item{column_arrays_after_conditions}{Awk code for column processing after
-condition passes (for output formatting)}
+\item{materialization_awk}{The awk of the materialization steps, from
+`emit_materialization_steps()`}
 
 \item{nlines}{Optional limit on number of output lines}
 

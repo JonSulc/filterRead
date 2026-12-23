@@ -141,6 +141,18 @@ new_filter_condition_impl.variant_set <- function(
   # per-record `$1 "_" $2 "_" $3 "_" $4` key string is built only for records
   # whose position is in `posset`, skipping the string concatenation for
   # records at no candidate position.
-  in_membership_atom(pos_expr, keyset$positions, context, build) &
-    in_membership_atom(key_expr, keyset$keys, context, build)
+  in_membership_atom(
+    pos_expr,
+    keyset$positions,
+    context,
+    build,
+    declared_columns = "pos"
+  ) &
+    in_membership_atom(
+      key_expr,
+      keyset$keys,
+      context,
+      build,
+      declared_columns = c("chr", "pos", "ref", "alt")
+    )
 }

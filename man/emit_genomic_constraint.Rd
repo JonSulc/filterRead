@@ -4,7 +4,7 @@
 \alias{emit_genomic_constraint}
 \title{Convert a condition's genomic constraint to awk}
 \usage{
-emit_genomic_constraint(fcondition, finterface, column_indices)
+emit_genomic_constraint(fcondition, finterface, column_indices, steps)
 }
 \arguments{
 \item{fcondition}{A filter_condition carrying the genomic constraint to
@@ -13,11 +13,15 @@ translate}
 \item{finterface}{File interface (used to check RSID matching)}
 
 \item{column_indices}{Named list with chr and pos column refs}
+
+\item{steps}{The materialization steps of the file's columns}
 }
 \value{
-Character string with the awk condition, `"0"` when the regions
-  match nothing, or NULL when they impose no constraint: an unconstrained
-  condition, or positions handled through an RSID index
+List with the awk `condition`, which calls the materialization
+  steps of `chr` and `pos` ahead of its test and names them in
+  `called_step_names`; `list(condition = "0")` when the regions match
+  nothing. NULL when they impose no constraint: an unconstrained condition,
+  or positions handled through an RSID index.
 }
 \description{
 Translates the regions a filter_condition constrains into awk conditions.

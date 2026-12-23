@@ -530,8 +530,10 @@ array_loads_from_awk_conditions <- function(awk_conditions) {
 #' @param fcondition A filter_condition object
 #' @param rsid_reference Awk column ref for RSID column (e.g., "$3")
 #' @param index Counter for multiple branches (for unique array names)
+#' @param steps The materialization steps of the file's columns
 #'
-#' @return A named list of two `data.table`s whose row counts are independent:
+#' @return A named list of two `data.table`s whose row counts are independent,
+#'   and the steps the branches call:
 #'   - branches: one row per condition branch. Always carries `condition` (the
 #'     non-genomic awk guard). On the RSID path it also carries `index` (branch
 #'     index for unique array naming), `awk_code_block` (awk loading the RSID
@@ -541,6 +543,8 @@ array_loads_from_awk_conditions <- function(awk_conditions) {
 #'     condition has no predicate at all.
 #'   - array_loads: one row per `\%in\%` membership array, from
 #'     `array_loads_from_awk_conditions()`; zero rows when there are none.
+#'   - called_step_names: the names of the materialization steps the branches'
+#'     conditions call.
 #' @keywords internal
 fcondition_and_rsid_to_awk <- function(
   fcondition,
@@ -549,7 +553,10 @@ fcondition_and_rsid_to_awk <- function(
     awk_reference,
     on = "name"
   ],
-  index = 0
+  index = 0,
+  steps = resolve_materialization_steps(
+    get_file_interface(fcondition)$column_info
+  )
 ) {
   # RSID indexing pays only when the positions discriminate. A constraint
   # matching nothing takes the standard path, where the renderer emits the awk
@@ -564,11 +571,13 @@ fcondition_and_rsid_to_awk <- function(
     || positions_match_nothing) {
     awk_conditions <- emit_condition(
       fcondition,
-      finterface = get_file_interface(fcondition)
+      finterface = get_file_interface(fcondition),
+      steps = steps
     )
     return(list(
       branches = data.table::data.table(condition = awk_conditions$condition),
-      array_loads = array_loads_from_awk_conditions(awk_conditions)
+      array_loads = array_loads_from_awk_conditions(awk_conditions),
+      called_step_names = awk_conditions$called_step_names
     ))
   }
 
@@ -578,16 +587,19 @@ fcondition_and_rsid_to_awk <- function(
     left <- fcondition_and_rsid_to_awk(
       fcondition[[2]],
       rsid_reference,
-      index = index
+      index = index,
+      steps = steps
     )
     right <- fcondition_and_rsid_to_awk(
       fcondition[[3]],
       rsid_reference,
-      index = index + 1
+      index = index + 1,
+      steps = steps
     )
     return(list(
       branches = rbind(left$branches, right$branches),
-      array_loads = rbind(left$array_loads, right$array_loads)
+      array_loads = rbind(left$array_loads, right$array_loads),
+      called_step_names = union(left$called_step_names, right$called_step_names)
     ))
   }
 
@@ -597,7 +609,8 @@ fcondition_and_rsid_to_awk <- function(
   # 3. Generate condition to filter by RSID membership
   awk_conditions <- emit_condition(
     fcondition,
-    finterface = get_file_interface(fcondition)
+    finterface = get_file_interface(fcondition),
+    steps = steps
   )
   branch <- source_regions(fcondition)[
     ,
@@ -640,6 +653,7 @@ fcondition_and_rsid_to_awk <- function(
       branch,
       data.table::data.table(condition = awk_conditions$condition)
     ),
-    array_loads = array_loads_from_awk_conditions(awk_conditions)
+    array_loads = array_loads_from_awk_conditions(awk_conditions),
+    called_step_names = awk_conditions$called_step_names
   )
 }

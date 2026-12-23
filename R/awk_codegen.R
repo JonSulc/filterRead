@@ -7,26 +7,20 @@
 #' Check if this is a simple read with no filtering/processing
 #'
 #' @param branches Branch data.table from fcondition_and_rsid_to_awk (or NULL)
-#' @param array_loads Array-load data.table (may have zero rows)
-#' @param column_arrays_before_conditions Awk code for pre-condition splits
-#' @param column_arrays_after_conditions Awk code for post-condition processing
+#' @param array_loads Array-load data.table, possibly with zero rows; never
+#'   NULL
+#' @param output_code The `output_code` of `emit_materialization_steps()`.
+#'   Its leading code needs no check: only a condition has a leading test.
 #' @return TRUE if no filtering needed, FALSE otherwise
 #' @keywords internal
 is_simple_read <- function(
   branches,
   array_loads,
-  column_arrays_before_conditions,
-  column_arrays_after_conditions
+  output_code
 ) {
-  if (is.null(branches) &&
-    is.null(column_arrays_before_conditions) &&
-    is.null(column_arrays_after_conditions)) {
-    return(TRUE)
-  }
   is.null(branches$condition) &&
-    (is.null(array_loads) || nrow(array_loads) == 0L) &&
-    is.null(column_arrays_before_conditions) &&
-    is.null(column_arrays_after_conditions) &&
+    nrow(array_loads) == 0L &&
+    length(output_code) == 0L &&
     is.null(branches$awk_code_block)
 }
 
@@ -74,12 +68,11 @@ build_awk_file_args <- function(
 #'
 #' @param finterface File interface with filename, separator, prefixes
 #' @param fcondition_awk Named list from fcondition_and_rsid_to_awk with two
-#'   data.tables: branches (one row per condition branch) and array_loads
-#'   (one row per `\%in\%` membership array)
-#' @param column_arrays_before_conditions Awk code for column splits needed
-#'   before evaluating conditions
-#' @param column_arrays_after_conditions Awk code for column processing after
-#'   condition passes (for output formatting)
+#'   data.tables, branches (one row per condition branch) and array_loads
+#'   (one row per `\%in\%` membership array), and the names of the
+#'   materialization steps the condition calls
+#' @param materialization_awk The awk of the materialization steps, from
+#'   `emit_materialization_steps()`
 #' @param nlines Optional limit on number of output lines
 #' @param skip_header If TRUE and multi-file, add FNR == 1 skip inside block
 #' @param use_progfile Whether to pass the program in a progfile rather than
@@ -90,8 +83,10 @@ build_awk_file_args <- function(
 compile_awk_cmd <- function(
   finterface,
   fcondition_awk = NULL,
-  column_arrays_before_conditions = get_awk_column_arrays(finterface)$before_if,
-  column_arrays_after_conditions = get_awk_column_arrays(finterface)$after_if,
+  materialization_awk = emit_materialization_steps(
+    finterface$column_info,
+    called_step_names = fcondition_awk$called_step_names
+  ),
   nlines = NULL,
   skip_header = TRUE,
   use_progfile = TRUE
@@ -106,12 +101,7 @@ compile_awk_cmd <- function(
   }
 
   # Simple read: just cat/zcat the file (with optional prefix handling)
-  if (is_simple_read(
-    branches,
-    array_loads,
-    column_arrays_before_conditions,
-    column_arrays_after_conditions
-  )) {
+  if (is_simple_read(branches, array_loads, materialization_awk$output_code)) {
     return(
       resolve_read_cmd(
         finterface,
@@ -127,13 +117,12 @@ compile_awk_cmd <- function(
 
   # Build main processing code (conditions, column transforms, output)
   main_file_code <- wrap_main_file_code(
-    finterface                      = finterface,
-    branches                        = branches,
-    column_arrays_before_conditions = column_arrays_before_conditions,
-    column_arrays_after_conditions  = column_arrays_after_conditions,
-    nlines                          = nlines,
-    skip_header                     = skip_header && is_multi_file,
-    multi_file                      = is_multi_file
+    finterface  = finterface,
+    branches    = branches,
+    output_code = materialization_awk$output_code,
+    nlines      = nlines,
+    skip_header = skip_header && is_multi_file,
+    multi_file  = is_multi_file
   )
 
   # Wrap with RSID loading blocks if needed
@@ -152,6 +141,7 @@ compile_awk_cmd <- function(
 
   awk_program <- paste(
     c(
+      materialization_awk$functions,
       build_awk_begin_block(
         finterface$sep,
         nlines,
@@ -213,8 +203,8 @@ as_block <- function(
 #' output prefixes.
 #'
 #' @param condition Awk condition string (e.g., "$5 < 5e-8")
-#' @param column_arrays_after_conditions Awk code for post-condition
-#'   column processing
+#' @param output_code The awk of the materialization steps, run once the record
+#'   passes
 #' @param print_prefix Optional prefix to add to output (for RSID chr:pos)
 #' @param rsid_condition Optional RSID membership condition
 #' @param nlines Optional output line limit
@@ -224,7 +214,7 @@ as_block <- function(
 #' @keywords internal
 wrap_condition_block <- function(
   condition = NULL,
-  column_arrays_after_conditions = NULL,
+  output_code = NULL,
   print_prefix = NULL,
   rsid_condition = NULL,
   nlines = NULL,
@@ -259,7 +249,7 @@ wrap_condition_block <- function(
 
   # Regular condition wrapper (inner layer)
   if (is.null(condition)) {
-    inner_block <- c(column_arrays_after_conditions, print_line) |>
+    inner_block <- c(output_code, print_line) |>
       paste(collapse = "\n")
   } else {
     inner_block <- sprintf(
@@ -267,7 +257,7 @@ wrap_condition_block <- function(
   %s
 }",
       condition,
-      c(column_arrays_after_conditions, print_line) |>
+      c(output_code, print_line) |>
         paste(collapse = "\n") |>
         increase_indent()
     )
@@ -299,16 +289,16 @@ increase_indent <- function(
 
 #' Build awk code for main file processing
 #'
-#' Assembles awk code for processing the main data file: prefix trimming,
-#' column array setup, and condition blocks. For multi-file processing
-#' (RSID matching), wraps code in a block with else chains.
+#' Assembles awk code for processing the main data file: prefix trimming and
+#' condition blocks. For a command that reads several files, wraps the code
+#' in a block for the else chain.
 #'
 #' @param finterface File interface with trim_prefix, etc.
 #' @param branches data.table with condition info per block
-#' @param column_arrays_before_conditions Column splits before conditions
-#' @param column_arrays_after_conditions Column processing after conditions
-#' @param nlines Optional output line limit
-#' @param skip_header If TRUE and multi-file, add FNR == 1 skip inside block
+#' @param output_code The awk of the materialization steps, run once the record
+#'   passes
+#' @param nlines Optional record cap
+#' @param skip_header If TRUE, skip the header (`FNR == 1`)
 #' @param multi_file If TRUE, wrap the body in an awk block for the else chain
 #'
 #' @return Awk code string for main file processing
@@ -316,8 +306,7 @@ increase_indent <- function(
 wrap_main_file_code <- function(
   finterface,
   branches,
-  column_arrays_before_conditions,
-  column_arrays_after_conditions,
+  output_code,
   nlines = NULL,
   skip_header = FALSE,
   multi_file = FALSE
@@ -325,7 +314,7 @@ wrap_main_file_code <- function(
   # Build condition block(s) based on branches rows
   if (is.null(branches) || nrow(branches) == 0L) {
     condition_block <- wrap_condition_block(
-      column_arrays_after_conditions = column_arrays_after_conditions,
+      output_code = output_code,
       nlines = nlines
     )
   } else {
@@ -338,7 +327,7 @@ wrap_main_file_code <- function(
         c(
           .SD,
           .(
-            column_arrays_after_conditions = column_arrays_after_conditions,
+            output_code = output_code,
             nlines = nlines
           )
         )
@@ -354,12 +343,9 @@ wrap_main_file_code <- function(
   # For multi-file processing, skip header using FNR == 1 (resets per file)
   header_skip_code <- if (skip_header) "if (FNR == 1) next" else NULL
 
-  # Combine: header skip -> prefix trim -> column splits -> condition blocks
-  full_code <- c(
-    header_skip_code, trim_prefix_code, column_arrays_before_conditions,
-    condition_block
-  ) |>
-    paste(collapse = "\n  ")
+  # Combine: header skip -> prefix trim -> condition blocks
+  full_code <- c(header_skip_code, trim_prefix_code, condition_block) |>
+    paste(collapse = "\n")
 
   # Wrap in block if multi-file processing (for else chain with RSID blocks)
   if (!multi_file) {
@@ -645,58 +631,4 @@ resolve_read_cmd <- function(
     return(build_read_only_awk_cmd(finterface, nlines, skip_header))
   }
   build_file_read_cmd(finterface)
-}
-
-#' Awk code that materializes the columns and shapes what a read returns
-#'
-#' Emits the materialization steps of the file interface's columns, split
-#' between two blocks: before the if, the steps that materialize the columns
-#' the condition reads and those that upper-case the field alleles; after it,
-#' the rest.
-#'
-#' @param finterface File interface with column_info.
-#' @param fcondition Optional filter condition, whose columns are materialized
-#'   before the if.
-#'
-#' @return List with:
-#'   - before_if: the steps materializing the columns the condition reads, and
-#'     those upper-casing the field alleles
-#'   - after_if: the other steps
-#'   Or NULL where the columns have no materialization steps.
-#' @keywords internal
-get_awk_column_arrays <- function(
-  finterface,
-  fcondition = NULL
-) {
-  if (!"column_info" %in% names(finterface)) {
-    return()
-  }
-  column_info <- finterface$column_info
-  steps <- resolve_materialization_steps(column_info)
-  if (nrow(steps) == 0L) {
-    return()
-  }
-
-  # A condition filtering on variant identity reads ref and alt through their
-  # awk references, which get_used_columns() does not see, and no condition
-  # records that it does. A field allele is therefore upper-cased before the
-  # if for every condition.
-  condition_columns <- c(
-    get_used_columns(fcondition, finterface),
-    column_info[
-      name %in% ALLELE_STANDARD_NAMES & column_origin == "field",
-      name
-    ]
-  )
-  is_before_if <- steps$step_name %in%
-    select_steps_for(steps, condition_columns)$step_name
-  code <- vapply(
-    seq_len(nrow(steps)),
-    \(i) emit_step(steps[i], column_info),
-    character(1)
-  )
-  list(
-    before_if = code[is_before_if],
-    after_if = code[!is_before_if]
-  )
 }

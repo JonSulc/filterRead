@@ -7,8 +7,7 @@
 wrap_main_file_code(
   finterface,
   branches,
-  column_arrays_before_conditions,
-  column_arrays_after_conditions,
+  output_code,
   nlines = NULL,
   skip_header = FALSE,
   multi_file = FALSE
@@ -19,13 +18,12 @@ wrap_main_file_code(
 
 \item{branches}{data.table with condition info per block}
 
-\item{column_arrays_before_conditions}{Column splits before conditions}
+\item{output_code}{The awk of the materialization steps, run once the record
+passes}
 
-\item{column_arrays_after_conditions}{Column processing after conditions}
+\item{nlines}{Optional record cap}
 
-\item{nlines}{Optional output line limit}
-
-\item{skip_header}{If TRUE and multi-file, add FNR == 1 skip inside block}
+\item{skip_header}{If TRUE, skip the header (`FNR == 1`)}
 
 \item{multi_file}{If TRUE, wrap the body in an awk block for the else chain}
 }
@@ -33,8 +31,8 @@ wrap_main_file_code(
 Awk code string for main file processing
 }
 \description{
-Assembles awk code for processing the main data file: prefix trimming,
-column array setup, and condition blocks. For multi-file processing
-(RSID matching), wraps code in a block with else chains.
+Assembles awk code for processing the main data file: prefix trimming and
+condition blocks. For a command that reads several files, wraps the code
+in a block for the else chain.
 }
 \keyword{internal}

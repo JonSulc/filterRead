@@ -7,7 +7,8 @@
 emit_non_genomic_condition(
   fcondition,
   finterface = get_file_interface(fcondition),
-  column_indices = get_column_indices(finterface)
+  column_indices = get_column_indices(finterface),
+  steps = resolve_materialization_steps(finterface$column_info)
 )
 }
 \arguments{
@@ -16,13 +17,20 @@ emit_non_genomic_condition(
 \item{finterface}{File interface for column mappings}
 
 \item{column_indices}{Named list mapping column names to awk refs}
+
+\item{steps}{The materialization steps of the file's columns}
 }
 \value{
-List with condition string and optional variable_arrays/files
+List with the awk `condition`, and the `variable_arrays`,
+  `additional_files` and `called_step_names` of its tests
 }
 \description{
 Converts filter_condition expressions (excluding the genomic constraint) to
 awk conditions by evaluating them in an environment where column names
-resolve to awk column references.
+resolve to awk column references. A composite condition combines its
+operands' emissions. Each test is post-processed when it is reached, and
+calls the materialization steps of the columns it reads ahead of its own
+comparison: the columns it names, and those its `declared_columns`
+attribute states.
 }
 \keyword{internal}

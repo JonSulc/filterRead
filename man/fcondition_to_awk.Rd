@@ -19,7 +19,7 @@ Character string with complete awk command ready for execution
 }
 \description{
 Main entry point for translating a filter_condition into a runnable awk
-command string. Handles column array setup, condition evaluation, and
-command assembly.
+command string. Handles condition evaluation, the materialization steps the
+condition calls, and command assembly.
 }
 \keyword{internal}
